@@ -451,41 +451,50 @@ test('published pages and order controls use only the selected language', async 
   }
 });
 
-test('catalogue cards show localized unit prices and product details show minimum-order totals', () => {
+test('catalogue cards show localized unit prices or area-adjusted minimum-order totals', () => {
   const businessCards = getProduct('business-cards');
   const customCards = getProduct('custom-paper-cards');
-  const products = [businessCards, customCards];
+  const unitProducts = [businessCards, customCards];
+  const areaProducts = [
+    ['canvas-prints', ['73.50', '98.00']],
+    ['perforated-vinyl-stickers', ['75.60', '134.40']],
+    ['cut-out-vinyl-graphics', ['102.00', '120.00']],
+    ['large-a4-nylon-stickers', ['53.01']],
+  ].map(([id, totals]) => [getProduct(id), totals]);
+  const cardProducts = [...unitProducts, ...areaProducts.map(([product]) => product)];
 
-  assert.deepEqual(products.map(product => {
+  assert.deepEqual(unitProducts.map(product => {
     const { minimum, maximum } = getUnitPriceRange(product);
     return [minimum, maximum];
   }), [[0.2, 0.2], [0.1125, 0.375]]);
 
+  const priceText = markup => markup.replace(/<[^>]+>|\p{Cf}/gu, '').replace(/\s+/g, ' ').trim();
   const amounts = (markup, lang) => {
-    const text = markup.replace(/<[^>]+>|\p{Cf}/gu, '');
     const currency = lang === 'ar' ? /([\d,]+\.\d{2})\s+SAR\b/g : /\bSAR\s+([\d,]+\.\d{2})(?!\d)/g;
-    return [...text.matchAll(currency)].map(([, amount]) => amount);
+    return [...priceText(markup).matchAll(currency)].map(([, amount]) => amount);
   };
   for (const lang of ['en', 'ar']) {
     const t = copy[lang];
-    const cards = productGrid(products, t, lang);
+    const cards = productGrid(cardProducts, t, lang);
     const prices = [...cards.matchAll(/id="price-([^"]+)"><span>([^<]+)<\/span>([\s\S]*?)<\/span><span class="card-more"/g)];
     assert.deepEqual(prices.map(price => [price[1], price[2], amounts(price[3], lang)]), [
       [businessCards.id, t.unitPrice, ['0.20']],
       [customCards.id, t.unitPrice, ['0.11', '0.38']],
+      ...areaProducts.map(([product, totals]) => [product.id, t.priceRange, totals]),
     ]);
-    const displayedPrices = prices.map(([, , , markup]) => markup.replace(/<[^>]+>|\p{Cf}/gu, '').replace(/\s+/g, ' ').trim());
-    assert.deepEqual(displayedPrices, lang === 'ar'
+    const displayedPrices = prices.map(([, , , markup]) => priceText(markup));
+    assert.deepEqual(displayedPrices.slice(0, unitProducts.length), lang === 'ar'
       ? ['0.20 SAR', '0.11 SAR إلى 0.38 SAR']
       : ['SAR 0.20', 'SAR 0.11 – SAR 0.38']);
 
-    const orderAmounts = [['100.00'], ['11.25', '37.50']];
-    for (const [index, product] of products.entries()) {
+    const orderAmounts = [['100.00'], ['11.25', '37.50'], ...areaProducts.map(([, totals]) => totals)];
+    for (const [index, product] of cardProducts.entries()) {
       const detail = productDetail(product, t, lang, []);
       assert.ok(detail.includes('<p class="price-caption">' + t.priceRange + '</p>'));
       const total = detail.match(/<bdi class="product-price"[^>]*>([\s\S]*?)<p class="range-note">/)?.[1];
       assert.ok(total, product.id);
       assert.deepEqual(amounts(total, lang), orderAmounts[index]);
+      if (index >= unitProducts.length) assert.equal(displayedPrices[index], priceText(total), product.id);
     }
   }
 });

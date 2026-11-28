@@ -108,14 +108,16 @@ export function footer(t, lang) {
 export function productCard(product, t, lang) {
   const name = escapeHtml(label(product, 'name', lang));
   const category = categories.find(item => item.id === product.category);
-  const perItem = getUnitPriceRange(product);
+  const hasMinimumArea = product.minimumOrderAreaCm2 > 0;
+  const price = hasMinimumArea ? getPriceRange(product) : getUnitPriceRange(product);
+  const priceCaption = hasMinimumArea ? t.priceRange : t.unitPrice;
   return `<article class="product-card">
     <a href="${productRoute(product.id, lang)}" class="product-link" aria-labelledby="name-${product.id}" aria-describedby="price-${product.id}">
       <div class="card-image"><img src="${product.image}" alt="" loading="lazy" width="960" height="720"></div>
       <div class="card-info">
         <p class="card-category">${escapeHtml(label(category, 'label', lang))}</p>
         <h3 id="name-${product.id}">${name}</h3>
-        <div class="card-bottom"><span class="card-pricing" id="price-${product.id}">${perItem ? `<span>${t.unitPrice}</span><bdi dir="${lang === 'ar' ? 'rtl' : 'ltr'}">${priceRange(perItem, lang)}</bdi>` : t.review}</span><span class="card-more">${icon('diagonal')}</span></div>
+        <div class="card-bottom"><span class="card-pricing" id="price-${product.id}">${price ? `<span>${priceCaption}</span><bdi dir="${lang === 'ar' ? 'rtl' : 'ltr'}">${priceRange(price, lang)}</bdi>` : t.review}</span><span class="card-more">${icon('diagonal')}</span></div>
       </div>
     </a>
   </article>`;
