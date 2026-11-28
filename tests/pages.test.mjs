@@ -4,7 +4,7 @@ import { access, readFile, readdir } from 'node:fs/promises';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { categories, getProduct, getSmallOrderTier, products } from '../dist/src/catalog.js';
-import { calculateQuote, getAreaMinimumQuantity, getPricePresets, getPriceRange, getStandardOrder, getUnitPriceRange, isStandardPreset } from '../dist/src/quote.js';
+import { calculateQuote, getMeasurementMinimumQuantity, getPricePresets, getPriceRange, getStandardOrder, getUnitPriceRange, isStandardPreset } from '../dist/src/quote.js';
 import { about, categoryChip, escapeHtml, footer, header, home, money, productDetail, productGrid, productRoute, quoteRoute } from '../dist/src/views.js';
 import { calculatorPage, makeBrief } from '../dist/src/calculator-view.js';
 import { cataloguePage, catalogueResults } from '../dist/src/catalogue-view.js';
@@ -451,17 +451,18 @@ test('published pages and order controls use only the selected language', async 
   }
 });
 
-test('catalogue cards show localized unit prices or area-adjusted minimum-order totals', () => {
+test('catalogue cards show localized unit prices or measurement-adjusted minimum-order totals', () => {
   const businessCards = getProduct('business-cards');
   const customCards = getProduct('custom-paper-cards');
   const unitProducts = [businessCards, customCards];
-  const areaProducts = [
+  const measuredProducts = [
     ['canvas-prints', ['73.50', '98.00']],
     ['perforated-vinyl-stickers', ['75.60', '134.40']],
     ['cut-out-vinyl-graphics', ['102.00', '120.00']],
     ['large-a4-nylon-stickers', ['53.01']],
+    ['acrylic-desk-nameplate', ['202.50', '216.00']],
   ].map(([id, totals]) => [getProduct(id), totals]);
-  const cardProducts = [...unitProducts, ...areaProducts.map(([product]) => product)];
+  const cardProducts = [...unitProducts, ...measuredProducts.map(([product]) => product)];
 
   assert.deepEqual(unitProducts.map(product => {
     const { minimum, maximum } = getUnitPriceRange(product);
@@ -480,14 +481,14 @@ test('catalogue cards show localized unit prices or area-adjusted minimum-order 
     assert.deepEqual(prices.map(price => [price[1], price[2], amounts(price[3], lang)]), [
       [businessCards.id, t.unitPrice, ['0.20']],
       [customCards.id, t.unitPrice, ['0.11', '0.38']],
-      ...areaProducts.map(([product, totals]) => [product.id, t.priceRange, totals]),
+      ...measuredProducts.map(([product, totals]) => [product.id, t.priceRange, totals]),
     ]);
     const displayedPrices = prices.map(([, , , markup]) => priceText(markup));
     assert.deepEqual(displayedPrices.slice(0, unitProducts.length), lang === 'ar'
       ? ['0.20 SAR', '0.11 SAR إلى 0.38 SAR']
       : ['SAR 0.20', 'SAR 0.11 – SAR 0.38']);
 
-    const orderAmounts = [['100.00'], ['11.25', '37.50'], ...areaProducts.map(([, totals]) => totals)];
+    const orderAmounts = [['100.00'], ['11.25', '37.50'], ...measuredProducts.map(([, totals]) => totals)];
     for (const [index, product] of cardProducts.entries()) {
       const detail = productDetail(product, t, lang, []);
       assert.ok(detail.includes('<p class="price-caption">' + t.priceRange + '</p>'));
@@ -520,9 +521,13 @@ test('published detail prices use each size’s standard minimum quantity', () =
       const areaMinimum = product.minimumOrderAreaCm2
         ? Math.ceil(product.minimumOrderAreaCm2 / preset.areaCm2)
         : 1;
-      const quantity = Math.max(product.minimum, areaMinimum);
+      const volumeMinimum = product.minimumOrderVolumeCm3
+        ? Math.ceil(product.minimumOrderVolumeCm3 / preset.volumeCm3)
+        : 1;
+      const measurementMinimum = Math.max(areaMinimum, volumeMinimum);
+      const quantity = Math.max(product.minimum, measurementMinimum);
       const standardSize = !(preset.areaCm2 > product.maximumStandardAreaCm2);
-      assert.equal(getAreaMinimumQuantity(product, preset), areaMinimum, context);
+      assert.equal(getMeasurementMinimumQuantity(product, preset), measurementMinimum, context);
       assert.equal(isStandardPreset(product, preset), standardSize, context);
       if (!standardSize || quantity > product.maximum) {
         assertUnpricedReview(calculateQuote(product, { preset: presetIndex, quantity: product.minimum }), context);
@@ -570,18 +575,18 @@ test('catalogue small-order tiers apply at their exact quantity boundaries', () 
     assert.equal(product.maximum, 100000, product.id);
     assert.deepEqual(getSmallOrderTier(product), { minimum, multiplier }, product.id);
     for (const [preset, specification] of getPricePresets(product).entries()) {
-      const areaMinimum = getAreaMinimumQuantity(product, specification);
+      const measurementMinimum = getMeasurementMinimumQuantity(product, specification);
       const standardSize = isStandardPreset(product, specification);
       const quantities = new Set([minimum, standardMinimum - 1, standardMinimum, product.maximum]);
-      if (areaMinimum > minimum && areaMinimum <= product.maximum) {
-        quantities.add(areaMinimum - 1);
-        quantities.add(areaMinimum);
+      if (measurementMinimum > minimum && measurementMinimum <= product.maximum) {
+        quantities.add(measurementMinimum - 1);
+        quantities.add(measurementMinimum);
       }
       for (const quantity of quantities) {
         const quote = calculateQuote(product, { quantity, preset });
         const context = `${product.id} size ${preset} quantity ${quantity}`;
         assert.equal(quote.quantity, quantity, context);
-        if (!standardSize || quantity < areaMinimum) {
+        if (!standardSize || quantity < measurementMinimum) {
           assertUnpricedReview(quote, context);
           continue;
         }
@@ -635,7 +640,7 @@ test('volume-based specifications use the workbook conversion for every size', (
   const productRates = [
     ['paper-boxes', [2.5, 5.4, 14.08], [2500, 5400, 14080]],
     ['paper-bags', [0.9504, 2.16, 4.1472], [950.4, 2160, 4147.2]],
-    ['acrylic-desk-nameplate', [4.5, 16, 36], [4.5, 16, 36]],
+    ['acrylic-desk-nameplate', [4.5, 16, 36], [202.5, 208, 216]],
     ['custom-acrylic-award', [15, 40, 75], [15, 40, 75]],
   ];
   for (const [id, rates, totals] of productRates) {
@@ -647,13 +652,33 @@ test('volume-based specifications use the workbook conversion for every size', (
   }
 });
 
+test('acrylic desk nameplates require whole pieces sufficient for the workbook order volume', () => {
+  const product = getProduct('acrylic-desk-nameplate');
+  const presets = getPricePresets(product);
+  assert.equal(product.minimumOrderVolumeCm3, 1000);
+  assert.deepEqual(presets.map(preset => preset.volumeCm3), [22.5, 80, 180]);
+  assert.deepEqual(presets.map(preset => getMeasurementMinimumQuantity(product, preset)), [45, 13, 6]);
+  assert.deepEqual(getStandardOrder(product), { presetIndex: 2, quantity: 6 });
+  assert.equal(calculateQuote(product).subtotal, 216);
+
+  const areaReview = calculateQuote(getProduct('large-a4-nylon-stickers'), { quantity: 16 });
+  for (const [preset, minimum] of [45, 13, 6].entries()) {
+    const review = calculateQuote(product, { preset, quantity: minimum - 1 });
+    assertUnpricedReview(review, 'preset ' + preset);
+    assert.equal(review.issues.length, 1);
+    assert.equal(review.issuesAr.length, 1);
+    assert.notDeepEqual(review.issues, areaReview.issues);
+    assert.notDeepEqual(review.issuesAr, areaReview.issuesAr);
+  }
+});
+
 test('every size preserves a supplied quantity, including quantities requiring review', () => {
   for (const product of products) {
     const quantity = Math.min(product.minimum + 7, product.maximum);
     for (const [preset, specification] of getPricePresets(product).entries()) {
       const quote = calculateQuote(product, { preset, quantity });
       const priced = isStandardPreset(product, specification) &&
-        quantity >= getAreaMinimumQuantity(product, specification);
+        quantity >= getMeasurementMinimumQuantity(product, specification);
       assert.equal(quote.status, priced ? 'estimate' : 'review', product.id);
       assert.equal(quote.quantity, quantity, product.id);
       assert.deepEqual(quote.preset, specification, product.id);
@@ -723,8 +748,9 @@ test('maximum standard area applies to each piece, and oversized presets stay ou
   assertUnpricedReview(calculateQuote(product, { quantity: 1, preset: 2 }), product.id);
 });
 
-test('the bilingual calculator and detail pages show area-adjusted piece limits', () => {
+test('the bilingual calculator and detail pages show measurement-adjusted piece limits', () => {
   const product = getProduct('large-a4-nylon-stickers');
+  const nameplate = getProduct('acrylic-desk-nameplate');
   const state = { productId: product.id, preset: 0, quantity: 17, options: [] };
   for (const lang of ['en', 'ar']) {
     const t = copy[lang];
@@ -738,26 +764,37 @@ test('the bilingual calculator and detail pages show area-adjusted piece limits'
     assert.match(canvas, /id="quote-quantity"[^>]*\bvalue="1"/);
     assert.match(canvas, /id="qty-note">[^<]+<bdi dir="ltr">2–100,000<\/bdi>/);
     assert.ok(canvas.includes(t.review));
+
+    const nameplateCalculator = calculatorPage({ ...state, productId: nameplate.id, preset: 1, quantity: 12 }, t, lang);
+    assert.match(nameplateCalculator, /id="quote-quantity"[^>]*\bvalue="12"/);
+    assert.match(nameplateCalculator, /id="qty-note">[^<]+<bdi dir="ltr">13–100,000<\/bdi>/);
+    assert.ok(nameplateCalculator.includes(t.review));
+    assert.ok(productDetail(nameplate, t, lang, []).includes(t.range + '</dt><dd><bdi dir="ltr">6–100,000</bdi>'));
   }
 });
 
-test('cart estimates and handoff reprice when a quantity falls below the order-area minimum', () => {
-  const product = getProduct('large-a4-nylon-stickers');
-  const cart = addCartItem([], { productId: product.id, preset: 0, quantity: 17 });
-  assert.deepEqual(summarizeCart(cart), { estimatedSubtotal: 53.01, reviewCount: 0 });
-  const revised = updateCartQuantity(cart, 0, '١٦');
-  assert.equal(revised[0].quantity, 16);
-  assert.deepEqual(summarizeCart(revised), { estimatedSubtotal: null, reviewCount: 1 });
-  for (const lang of ['en', 'ar']) {
-    const t = copy[lang];
-    const quote = describeCartItem(revised[0], t, lang).result;
-    assertUnpricedReview(quote, lang);
-    const message = orderMessage(revised, t, lang);
-    assert.match(message, /\b16\b/);
-    assert.ok(message.includes(t.review));
-    assert.ok(!message.includes(t.ready));
-    assert.ok(!message.includes(t.baseSubtotal));
-    assert.ok(!message.includes(t.smallOrderMultiplier));
+test('cart estimates and handoff reprice when a quantity falls below the area or volume minimum', () => {
+  for (const [productId, preset, quantity, estimatedSubtotal, belowMinimum] of [
+    ['large-a4-nylon-stickers', 0, 17, 53.01, '١٦'],
+    ['acrylic-desk-nameplate', 2, 6, 216, '٥'],
+  ]) {
+    const cart = addCartItem([], { productId, preset, quantity });
+    assert.deepEqual(summarizeCart(cart), { estimatedSubtotal, reviewCount: 0 }, productId);
+    const revised = updateCartQuantity(cart, 0, belowMinimum);
+    assert.equal(revised[0].quantity, quantity - 1, productId);
+    assert.deepEqual(summarizeCart(revised), { estimatedSubtotal: null, reviewCount: 1 }, productId);
+    for (const lang of ['en', 'ar']) {
+      const t = copy[lang];
+      const quote = describeCartItem(revised[0], t, lang).result;
+      assertUnpricedReview(quote, productId + ' ' + lang);
+      const message = new URL(whatsappOrderUrl(revised, t, lang)).searchParams.get('text');
+      assert.ok(message.split('\n').includes(t.quantity + ' — ' + (quantity - 1)));
+      assert.ok(message.includes(t.review));
+      assert.ok(message.includes((lang === 'ar' ? quote.issuesAr : quote.issues)[0]));
+      assert.ok(!message.includes(t.ready));
+      assert.ok(!message.includes(t.baseSubtotal));
+      assert.ok(!message.includes(t.smallOrderMultiplier));
+    }
   }
 });
 

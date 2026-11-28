@@ -1847,6 +1847,7 @@ export const products = [
     "available": true,
     "minimum": 1,
     "maximum": 100000,
+    "minimumOrderVolumeCm3": 1000,
     "lowerThreshold": "-",
     "smallOrderValue": "-",
     "turnaround": "Approximately 12 to 36 hours",

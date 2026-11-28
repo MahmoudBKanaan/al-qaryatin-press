@@ -1,5 +1,5 @@
 import { business, categories, featuredProducts, getSmallOrderTier, isOptionAvailable, whatsappUrl } from './catalog.js';
-import { formatSAR, getAreaMinimumQuantity, getPricePresets, getPriceRange, getStandardOrder, getUnitPriceRange, isStandardPreset } from './quote.js';
+import { formatSAR, getMeasurementMinimumQuantity, getPricePresets, getPriceRange, getStandardOrder, getUnitPriceRange, isStandardPreset } from './quote.js';
 import { icon } from './icons.js';
 import { categoryRoute, productRoute, quoteRoute, route } from './routes.js';
 
@@ -40,7 +40,7 @@ export function quantityPricingDetails(product, t, lang, preset) {
   const tier = getSmallOrderTier(product);
   const presets = preset ? [preset] : getPricePresets(product);
   const minimums = presets.filter(item => isStandardPreset(product, item))
-    .map(item => Math.max(tier?.minimum ?? product.minimum, getAreaMinimumQuantity(product, item)))
+    .map(item => Math.max(tier?.minimum ?? product.minimum, getMeasurementMinimumQuantity(product, item)))
     .filter(minimum => minimum <= product.maximum);
   const minimum = Math.min(...minimums);
   const range = minimums.length ? quantityRange(minimum, product.maximum, t, lang) : '';
@@ -108,9 +108,9 @@ export function footer(t, lang) {
 export function productCard(product, t, lang) {
   const name = escapeHtml(label(product, 'name', lang));
   const category = categories.find(item => item.id === product.category);
-  const hasMinimumArea = product.minimumOrderAreaCm2 > 0;
-  const price = hasMinimumArea ? getPriceRange(product) : getUnitPriceRange(product);
-  const priceCaption = hasMinimumArea ? t.priceRange : t.unitPrice;
+  const hasMeasurementMinimum = product.minimumOrderAreaCm2 > 0 || product.minimumOrderVolumeCm3 > 0;
+  const price = hasMeasurementMinimum ? getPriceRange(product) : getUnitPriceRange(product);
+  const priceCaption = hasMeasurementMinimum ? t.priceRange : t.unitPrice;
   return `<article class="product-card">
     <a href="${productRoute(product.id, lang)}" class="product-link" aria-labelledby="name-${product.id}" aria-describedby="price-${product.id}">
       <div class="card-image"><img src="${product.image}" alt="" loading="lazy" width="960" height="720"></div>

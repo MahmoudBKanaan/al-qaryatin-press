@@ -9,6 +9,7 @@ const messages = {
   aboveMaximum: ['Reduce the quantity to the catalogue maximum.', 'خفّض الكمية إلى الحد الأقصى المدوّن في الكتالوج.'],
   belowMinimum: ['Ask the press to confirm whether this quantity can be supplied and at what price.', 'تواصل مع المطبعة لتأكيد إمكانية تنفيذ هذه الكمية وسعرها.'],
   belowMinimumArea: ['Increase the quantity or choose a larger size to meet the minimum order area. The press can review smaller orders.', 'زد الكمية أو اختر مقاسًا أكبر لبلوغ الحد الأدنى لمساحة الطلب. يمكن للمطبعة مراجعة الطلبات الأصغر.'],
+  belowMinimumVolume: ['Increase the quantity or choose a larger size to meet the minimum order volume. The press can review smaller orders.', 'زد الكمية أو اختر مقاسًا أكبر لبلوغ الحد الأدنى للحجم الإجمالي للطلب. يمكن للمطبعة مراجعة الطلبات الأصغر.'],
   aboveStandardArea: ['This size is above the standard size limit and requires a quote from the press.', 'يتجاوز هذا المقاس الحد القياسي ويتطلب عرض سعر من المطبعة.'],
   unknownOption: ['Confirm the requested option with the press.', 'أكّد الخيار المطلوب مع المطبعة.'],
   optionConflict: ['Select one alternative per finish or size.', 'اختر بديلًا واحدًا لكل مقاس أو تشطيب.'],
@@ -50,17 +51,26 @@ export function isStandardPreset(product, preset) {
     !Number.isFinite(preset.areaCm2) || preset.areaCm2 <= product.maximumStandardAreaCm2);
 }
 
-export function getAreaMinimumQuantity(product, preset) {
-  const minimum = product?.minimumOrderAreaCm2;
+function getMinimumQuantityForMeasure(minimum, perItem) {
   if (!Number.isFinite(minimum) || minimum <= 0) return 1;
+  if (!Number.isFinite(perItem) || perItem <= 0) return Infinity;
+  return Math.ceil(minimum / perItem);
+}
 
-  const area = preset?.areaCm2;
-  if (!Number.isFinite(area) || area <= 0) return Infinity;
-  return Math.ceil(minimum / area);
+export function getAreaMinimumQuantity(product, preset) {
+  return getMinimumQuantityForMeasure(product?.minimumOrderAreaCm2, preset?.areaCm2);
+}
+
+function getVolumeMinimumQuantity(product, preset) {
+  return getMinimumQuantityForMeasure(product?.minimumOrderVolumeCm3, preset?.volumeCm3);
+}
+
+export function getMeasurementMinimumQuantity(product, preset) {
+  return Math.max(getAreaMinimumQuantity(product, preset), getVolumeMinimumQuantity(product, preset));
 }
 
 function getStandardMinimumQuantity(product, preset) {
-  return Math.max(product.minimum, getAreaMinimumQuantity(product, preset));
+  return Math.max(product.minimum, getMeasurementMinimumQuantity(product, preset));
 }
 
 function getStandardConfigurations(product) {
@@ -161,10 +171,12 @@ export function calculateQuote(product, {
   const issueKeys = [];
   if (quantityMultiplier === null) issueKeys.push('belowMinimum');
   const belowMinimumArea = count < getAreaMinimumQuantity(product, selected);
+  const belowMinimumVolume = count < getVolumeMinimumQuantity(product, selected);
   const aboveStandardArea = !isStandardPreset(product, selected);
   if (belowMinimumArea) issueKeys.push('belowMinimumArea');
+  if (belowMinimumVolume) issueKeys.push('belowMinimumVolume');
   if (aboveStandardArea) issueKeys.push('aboveStandardArea');
-  if (belowMinimumArea || aboveStandardArea) quantityMultiplier = null;
+  if (belowMinimumArea || belowMinimumVolume || aboveStandardArea) quantityMultiplier = null;
   if (selectedOptions.length !== extraIds.length) issueKeys.push('unknownOption');
   if (typeof customRequirements === 'string' ? customRequirements.trim() : customRequirements) {
     issueKeys.push('customRequirements');

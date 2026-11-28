@@ -200,9 +200,9 @@ export const pricePresets = {
     { size: "70 × 110 cm", sizeAr: "70 × 110 سم", unitPrice: 385, areaCm2: 7700 },
   ],
   41: [
-    { size: "15 × 5 cm · 3 mm", sizeAr: "15 × 5 سم · 3 مم", unitPrice: 4.5 },
-    { size: "20 × 8 cm · 5 mm", sizeAr: "20 × 8 سم · 5 مم", unitPrice: 16 },
-    { size: "25 × 9 cm · 8 mm", sizeAr: "25 × 9 سم · 8 مم", unitPrice: 36 },
+    { size: "15 × 5 cm · 3 mm", sizeAr: "15 × 5 سم · 3 مم", unitPrice: 4.5, volumeCm3: 22.5 },
+    { size: "20 × 8 cm · 5 mm", sizeAr: "20 × 8 سم · 5 مم", unitPrice: 16, volumeCm3: 80 },
+    { size: "25 × 9 cm · 8 mm", sizeAr: "25 × 9 سم · 8 مم", unitPrice: 36, volumeCm3: 180 },
   ],
   42: [
     { size: "Standard model", sizeAr: "النموذج الأساسي", unitPrice: 100 },
