@@ -2097,7 +2097,7 @@ export const products = [
     "intakeAr": [
       "مقاس الكوب: متوسط 7، أو كبير 9، أو كبير جدًا 12"
     ],
-    "image": "./media/product-47-v2.webp",
+    "image": "./media/product-47-v3.webp",
     "options": [
       {
         "id": "cup-size-7",
