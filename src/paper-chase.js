@@ -1,8 +1,28 @@
 import { drawPaperBox, drawPaperRunner } from './paper-chase-art.js';
 
-const duration = 4400;
 const autoplayDelay = 1250;
 const turn = Math.PI * 2;
+const pace = 275; // Drawing units per second, before the viewport scale.
+const clearance = 82;
+const cruisingGap = 158;
+const hopDuration = 0.44;
+
+function chaseStage(width, height) {
+  const top = Math.min(80, height * 0.24);
+  const stageHeight = height - top;
+  const scale = Math.min(1.08, Math.max(0.56, width / 560), stageHeight / 370);
+  const travel = width + (2 * clearance + cruisingGap) * scale;
+  const duration = scale > 0 ? Math.max(3200, 1000 * travel / (pace * scale)) : 3200;
+  return { top, stageHeight, scale, travel, duration };
+}
+
+export function paperChaseDuration(width, height) {
+  return chaseStage(width, height).duration;
+}
+
+function pulse(position) {
+  return position > 0 && position < 1 ? Math.sin(Math.PI * position) ** 2 : 0;
+}
 
 export function createPaperChaseRoute(random = Math.random) {
   return {
@@ -15,30 +35,39 @@ export function createPaperChaseRoute(random = Math.random) {
 }
 
 export function paperChaseFrame(route, width, height, progress) {
-  const top = Math.min(80, height * 0.24);
-  const stageHeight = height - top;
-  const scale = Math.min(1.08, Math.max(0.56, width / 560), stageHeight / 370);
-  const clearance = 76 * scale;
-  const reaction = Math.exp(-(((progress - route.reach) / 0.115) ** 2));
-  const gap = (146 - 30 * reaction + 7 * Math.sin(progress * turn - 0.5)) * scale;
-  // A quick start, a close call at mid-screen, and a sprint off the opposite edge.
-  const advance = progress + 0.045 * Math.sin(progress * turn);
-  const lead = advance * (width + clearance * 2 + 154 * scale) - clearance;
+  const { top, stageHeight, scale, travel, duration } = chaseStage(width, height);
+  const reaction = pulse((progress - route.reach) / 0.4 + 0.5);
+  const gap = cruisingGap * scale - reaction * Math.min(52 * scale, travel * 0.08);
+  const advance = progress + 0.022 * Math.sin(progress * turn);
+  const lead = advance * travel - clearance * scale;
+  const laneHeight = Math.min(stageHeight, width * 0.72);
+  const timeSinceTakeoff = (progress - route.reach) * duration / 1000 + 0.08;
+  const flight = timeSinceTakeoff / hopDuration;
+  const hop = flight > 0 && flight < 1 ? 120 * flight * (1 - flight) : 0;
+  const squash = 0.65 * pulse((timeSinceTakeoff + 0.14) / 0.14) +
+    pulse((timeSinceTakeoff - hopDuration) / 0.18);
+
+  function groundY(distance) {
+    const across = Math.max(0, Math.min(1, distance / width));
+    const blend = across * across * (3 - 2 * across);
+    return top + stageHeight * 0.70 + laneHeight *
+      (route.entry - 0.70 + (route.exit - route.entry) * blend + route.bend * pulse(across));
+  }
 
   function position(distance) {
-    const across = Math.max(0, Math.min(1, distance / width));
+    const y = groundY(distance);
     return {
       x: route.direction === 1 ? distance : width - distance,
-      y: top + stageHeight * (route.entry + (route.exit - route.entry) * across +
-        route.bend * Math.sin(across * Math.PI)),
+      y,
+      distance: (distance + clearance * scale) / scale,
+      groundOffset: localX => (groundY(distance + localX * scale) - y) / scale,
+      reaction,
     };
   }
 
   return {
-    box: position(lead),
+    box: { ...position(lead), hop, squash },
     runner: position(lead - gap),
-    reaction,
-    phase: progress * (duration / 1000) * turn * (2 + Math.min(width, 1500) / 1600),
     scale,
   };
 }
@@ -63,6 +92,7 @@ export function mountPaperChase(root, { autoplay, onPlay }) {
   let route;
   let width;
   let height;
+  let runDuration;
 
   function updateButton(playing) {
     label.textContent = playing ? toggle.dataset.stopLabel : toggle.dataset.playLabel;
@@ -82,31 +112,32 @@ export function mountPaperChase(root, { autoplay, onPlay }) {
 
   function fit() {
     ({ width, height } = canvas.getBoundingClientRect());
+    runDuration = paperChaseDuration(width, height);
     const density = Math.min(window.devicePixelRatio || 1, 2);
     canvas.width = Math.round(width * density);
     canvas.height = Math.round(height * density);
     if (width && height) context.setTransform(canvas.width / width, 0, 0, canvas.height / height, 0, 0);
   }
 
-  function drawAt(painter, point, phase, reaction, scale) {
+  function drawAt(painter, point, scale) {
     context.save();
     context.translate(point.x, point.y);
     context.scale(route.direction * scale, scale);
-    painter(context, phase, reaction);
+    painter(context, point);
     context.restore();
   }
 
   function draw(time) {
     started ??= time;
-    const progress = (time - started) / duration;
+    const progress = (time - started) / runDuration;
     if (progress >= 1 || !width || !height) {
       stop();
       return;
     }
-    const { box, runner, phase, reaction, scale } = paperChaseFrame(route, width, height, progress);
+    const { box, runner, scale } = paperChaseFrame(route, width, height, progress);
     context.clearRect(0, 0, width, height);
-    drawAt(drawPaperRunner, runner, phase, reaction, scale);
-    drawAt(drawPaperBox, box, phase * 0.9, reaction, scale);
+    drawAt(drawPaperRunner, runner, scale);
+    drawAt(drawPaperBox, box, scale);
     frame = window.requestAnimationFrame(draw);
   }
 
@@ -127,7 +158,13 @@ export function mountPaperChase(root, { autoplay, onPlay }) {
     if (frame === undefined) play();
     else stop();
   }, { signal });
-  window.addEventListener('resize', () => { if (frame !== undefined) fit(); }, { signal });
+  window.addEventListener('resize', () => {
+    if (frame === undefined) return;
+    const now = window.performance.now();
+    const progress = started === undefined ? 0 : (now - started) / runDuration;
+    fit();
+    if (started !== undefined) started = now - progress * runDuration;
+  }, { signal });
   window.addEventListener('pagehide', stop, { signal });
   document.addEventListener('visibilitychange', () => { if (document.hidden) stop(); }, { signal });
   motion.addEventListener('change', () => { if (motion.matches) stop(); }, { signal });

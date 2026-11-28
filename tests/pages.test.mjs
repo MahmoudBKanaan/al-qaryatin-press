@@ -11,7 +11,8 @@ import { cataloguePage, catalogueResults } from '../dist/src/catalogue-view.js';
 import { cartPage } from '../dist/src/cart-view.js';
 import { copy } from '../dist/src/copy.js';
 import { addCartItem, describeCartItem, orderMessage, persistCart, readCart, removeCartItem, summarizeCart, updateCartQuantity, whatsappOrderUrl } from '../dist/src/cart.js';
-import { createPaperChaseRoute, paperChaseFrame } from '../dist/src/paper-chase.js';
+import { paperFoot } from '../dist/src/paper-chase-art.js';
+import { createPaperChaseRoute, paperChaseDuration, paperChaseFrame } from '../dist/src/paper-chase.js';
 import { mountProductTape } from '../dist/src/product-tape.js';
 import { readPreview, verifyJpeg } from '../scripts/verify-link-preview.mjs';
 
@@ -293,6 +294,90 @@ test('the homepage offers a localized replay control and the paper chase clears 
       assert.ok((near.box.x - near.runner.x) * route.direction > 0);
       assert.ok(Math.abs(near.box.x - near.runner.x) < Math.abs(start.box.x - start.runner.x));
     }
+  }
+});
+
+const curvedChase = { entry: 0.57, exit: 0.78, bend: 0.04, reach: 0.49 };
+const chaseViewports = [[320, 740], [840, 320], [1440, 900]];
+
+test('the paper chase crosses wider stages for longer and both actors advance smoothly', () => {
+  const durations = [320, 840, 1440].map(width => paperChaseDuration(width, 740));
+  assert.ok(durations.every(duration => Number.isFinite(duration) && duration > 0));
+  assert.ok(durations[0] < durations[1] && durations[1] < durations[2]);
+
+  for (const direction of [1, -1]) {
+    const route = { ...curvedChase, direction };
+    for (const [width, height] of chaseViewports) {
+      const frames = Array.from({ length: 241 }, (_, index) => paperChaseFrame(route, width, height, index / 240));
+      assert.ok(frames.every(({ box, runner }) => direction * (box.x - runner.x) > 0));
+      for (const actor of ['box', 'runner']) {
+        const steps = frames.slice(1).map((frame, index) => direction * (frame[actor].x - frames[index][actor].x));
+        assert.ok(steps.every(step => step > 0), actor);
+        const largestStep = Math.max(...steps);
+        assert.ok(steps.slice(1).every((step, index) => Math.abs(step - steps[index]) < largestStep * 0.1), actor);
+      }
+    }
+  }
+});
+
+test('the box makes one ballistic hop while its ground path stays beneath it', () => {
+  for (const direction of [1, -1]) {
+    const route = { ...curvedChase, direction };
+    for (const [width, height] of chaseViewports) {
+      const frames = Array.from({ length: 401 }, (_, index) => paperChaseFrame(route, width, height, index / 400));
+      const airborne = frames.map((frame, index) => frame.box.hop > 0 ? index : -1).filter(index => index >= 0);
+      const first = airborne[0];
+      const last = airborne.at(-1);
+      assert.equal(frames[0].box.hop, 0);
+      assert.equal(frames.at(-1).box.hop, 0);
+      assert.ok(first > 0 && last < frames.length - 1 && airborne.length > 5);
+      assert.equal(airborne.length, last - first + 1);
+      const hopAt = fraction => frames[Math.round(first + (last - first) * fraction)].box.hop;
+      const peak = hopAt(0.5);
+      assert.ok(peak > 0);
+      // A ballistic arc has 3/4 of peak height at both quarter points.
+      assert.ok(Math.abs(hopAt(0.25) / peak - 0.75) < 0.08);
+      assert.ok(Math.abs(hopAt(0.75) / peak - 0.75) < 0.08);
+      for (const index of airborne) {
+        const { box, runner, scale } = frames[index];
+        const localOffset = direction * (box.x - runner.x) / scale;
+        assert.ok(Math.abs(box.y - (runner.y + scale * runner.groundOffset(localOffset))) < 1e-8);
+      }
+    }
+  }
+});
+
+test('a planted paper foot stays fixed on a curved path while the recovery foot lifts', () => {
+  const stride = 52;
+  const peak = 13;
+  assert.equal(paperFoot(0, stride, 0, peak).lift, 0);
+  assert.equal(paperFoot(stride / 4, stride, 0, peak).lift, 0);
+  assert.equal(paperFoot(stride / 4, stride, 0.5, peak).lift, peak);
+  assert.deepEqual(paperFoot(0, stride, 0, peak), paperFoot(stride, stride, 0, peak));
+
+  for (const direction of [1, -1]) {
+    const route = { ...curvedChase, direction };
+    const anchors = new Map();
+    let contactChecks = 0;
+    for (let index = 0; index <= 400; index++) {
+      const { runner, scale } = paperChaseFrame(route, 840, 640, index / 400);
+      const foot = paperFoot(runner.distance, stride, 0, peak);
+      if (foot.lift !== 0 || runner.x < 10 || runner.x > 830) continue;
+      const step = Math.floor(runner.distance / stride);
+      const x = runner.x + direction * scale * foot.x;
+      const y = runner.y + scale * runner.groundOffset(foot.x);
+      const anchor = anchors.get(step);
+      if (!anchor) {
+        anchors.set(step, { x, y });
+        continue;
+      }
+      assert.ok(Math.abs(x - anchor.x) < 1e-8);
+      assert.ok(Math.abs(y - anchor.y) < 1e-8);
+      contactChecks++;
+    }
+    assert.ok(contactChecks > 20);
+    const contactHeights = [...anchors.values()].map(anchor => anchor.y);
+    assert.ok(Math.max(...contactHeights) - Math.min(...contactHeights) > 20);
   }
 });
 
