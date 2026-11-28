@@ -2708,7 +2708,7 @@ export const products = [
       "تفاصيل الطباعة",
       "شكل الدرع"
     ],
-    "image": "./media/product-67-v2.webp",
+    "image": "./media/product-67-v3.webp",
     "options": []
   },
   {
