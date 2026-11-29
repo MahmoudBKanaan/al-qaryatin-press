@@ -113,7 +113,7 @@ test('the bilingual sitemap lists every public page with reciprocal language lin
   assert.match(sitemap, /xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9"/);
   const blocks = [...sitemap.matchAll(/<url>([\s\S]*?)<\/url>/g)];
   const byUrl = new Map(blocks.map(([, block]) => [block.match(/<loc>([^<]+)<\/loc>/)[1], block]));
-  const paths = ['', 'catalogue/', 'image-catalogue/', 'calculator/', 'about/', ...categories.map(category => `catalogue/${category.id}/`), ...products.map(product => `product/${product.id}/`)];
+  const paths = ['', 'catalogue/', 'image-catalogue/', 'video-catalogue/', 'calculator/', 'about/', ...categories.map(category => `catalogue/${category.id}/`), ...products.map(product => `product/${product.id}/`)];
   assert.equal(blocks.length, paths.length * 2);
   assert.equal(byUrl.size, blocks.length, 'The sitemap has no duplicate URLs');
 
@@ -233,6 +233,23 @@ test('the bilingual image catalogue publishes a labelled thumbnail and full-size
       assert.ok(doc.includes(fullPath) && doc.includes(escapeHtml(image[lang])), `${lang} ${image.id}`);
       assert.ok(pageEntry.includes(`<image:loc>${publishedSite + fullPath}</image:loc>`), image.id);
     }
+  }
+});
+
+test('the bilingual video catalogue opens to an empty collection from the site navigation', async () => {
+  for (const [lang, prefix, alternate] of [['en', '', 'ar/'], ['ar', 'ar/', '']]) {
+    const [homePage, doc] = await Promise.all([documentMarkup(prefix), documentMarkup(prefix + 'video-catalogue/')]);
+    const href = `href="./${prefix}video-catalogue/"`;
+    const t = copy[lang];
+    assert.ok(homePage.includes(href));
+    assert.ok(doc.includes(href + ' aria-current="page">' + t.videoCatalogue));
+    assert.ok(doc.includes(`href="./${prefix}image-catalogue/">${t.imageCatalogue}</a>`));
+    assert.ok(doc.includes(`data-action="language" href="./${alternate}video-catalogue/"`));
+    const main = doc.match(/<main\b[^>]*>([\s\S]*?)<\/main>/)[1];
+    assert.ok(main.includes(`>${t.videoCatalogue}</h1>`));
+    assert.ok(main.includes(escapeHtml(t.videoCatalogueEmpty)));
+    assert.doesNotMatch(main, /<(video|source|iframe)\b/i);
+    assert.ok(schemaGraph(doc).every(node => node['@type'] !== 'VideoObject'));
   }
 });
 
@@ -500,7 +517,7 @@ test('search crawlers can discover the sitemap and receive non-indexable error d
 });
 
 test('published pages and order controls use only the selected language', async () => {
-  const paths = ['', 'catalogue/', 'image-catalogue/', 'calculator/', 'about/', 'cart/', ...categories.map(category => `catalogue/${category.id}/`), ...products.map(product => `product/${product.id}/`)];
+  const paths = ['', 'catalogue/', 'image-catalogue/', 'video-catalogue/', 'calculator/', 'about/', 'cart/', ...categories.map(category => `catalogue/${category.id}/`), ...products.map(product => `product/${product.id}/`)];
   const brochure = getProduct('brochures-and-flyers');
   const garmentPrinting = getProduct('dtf-garment-printing');
 

@@ -1,6 +1,7 @@
 export const copy = {
   en: {
     orderContact: 'WhatsApp orders', imageCatalogue: 'Image catalogue',
+    videoCatalogue: 'Video catalogue', videoCatalogueEmpty: 'Videos will appear here.',
     primaryNav: 'Main navigation', footerNav: 'Footer navigation', breadcrumbs: 'Breadcrumbs',
     skip: 'Skip to content', home: 'Home', catalog: 'Catalogue', calculator: 'Price calculator', about: 'About', visit: 'Visit the press', directions: 'Get directions', lang: 'Arabic', switchLanguage: 'Switch to Arabic',
     area: 'Hafr Al Batin, Saudi Arabia', heroOne: 'Print made to', heroTwo: 'stand out.', heroDescription: 'Al Qaryatin Press is a print shop in Hafr Al Batin. Serving the city since 2005, we print business cards, branded packaging and signs.', explore: 'Explore catalogue', estimate: 'Calculate a price', browseTitle: 'Find what you need', featured: 'Featured products', featuredText: 'Explore some of our most requested print formats.', viewAll: 'View all products',
@@ -37,6 +38,7 @@ export const copy = {
   },
   ar: {
     orderContact: 'الطلبات عبر واتساب', imageCatalogue: 'كتالوج الصور',
+    videoCatalogue: 'كتالوج الفيديو', videoCatalogueEmpty: 'ستظهر مقاطع الفيديو هنا.',
     primaryNav: 'القائمة الرئيسية', footerNav: 'روابط التذييل', breadcrumbs: 'مسار التنقل',
     skip: 'انتقل إلى المحتوى', home: 'الرئيسية', catalog: 'الكتالوج', calculator: 'حاسبة الأسعار', about: 'عن المطابع', visit: 'زيارة المطابع', directions: 'احصل على الاتجاهات', lang: 'الإنجليزية', switchLanguage: 'التبديل إلى الإنجليزية',
     area: 'حفر الباطن، المملكة العربية السعودية', heroOne: 'مطبوعات', heroTwo: 'تلفت الأنظار.', heroDescription: 'منذ عام 2005، تقدّم مطبعة القريتين خدمات الطباعة التجارية والتغليف المخصّص واللوحات في حفر الباطن.', explore: 'تصفح الكتالوج', estimate: 'احسب السعر', browseTitle: 'اعثر على ما تحتاجه', featured: 'منتجات مختارة', featuredText: 'تعرّف على مجموعة من منتجات الطباعة والتغليف.', viewAll: 'عرض جميع المنتجات',

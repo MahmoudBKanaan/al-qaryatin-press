@@ -41,6 +41,10 @@ const pages = {
     ar: ['كتالوج صور المطبوعات والتغليف واللوحات',
       'تصفّح صور مطابع القريتين للاطلاع على نماذج من المطبوعات والتغليف واللوحات ووسائل العرض والهدايا. افتح أي صورة لمشاهدة تفاصيلها.'],
   },
+  'video-catalogue': {
+    en: [copy.en.videoCatalogue, 'The Al Qaryatin Press video catalogue. Videos from the press will appear here.'],
+    ar: [copy.ar.videoCatalogue, 'كتالوج الفيديو الخاص بمطابع القريتين. ستظهر هنا مقاطع الفيديو من المطابع.'],
+  },
   calculator: {
     en: ['Printing Cost Calculator & Quote Request',
       'Estimate printing costs in Saudi riyals by product, size and quantity. Add finishes and send your specifications to Al Qaryatin Press for a print quote.'],
@@ -184,8 +188,9 @@ function contentSchema(path, lang, label, description, category) {
     return businessSchema(lang, pageNode(path, lang, label, description, type));
   }
   if (path === 'calculator') return schema(pageNode(path, lang, label, description));
-  if (path === 'image-catalogue') {
-    const trail = breadcrumbNode(path, lang, [['', copy[lang].home], [path, copy[lang].imageCatalogue]]);
+  if (path === 'image-catalogue' || path === 'video-catalogue') {
+    const catalogueName = path === 'video-catalogue' ? copy[lang].videoCatalogue : copy[lang].imageCatalogue;
+    const trail = breadcrumbNode(path, lang, [['', copy[lang].home], [path, catalogueName]]);
     return schema({ ...pageNode(path, lang, label, description, 'CollectionPage'), breadcrumb: { '@id': trail['@id'] } }, trail);
   }
   if (path !== 'catalogue' && !category) return null;

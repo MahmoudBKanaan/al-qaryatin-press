@@ -18,7 +18,7 @@ export function routeFromURL(url, base) {
 }
 
 export function isPage(path) {
-  return ['', 'catalogue', 'image-catalogue', 'calculator', 'about', 'cart', 'not-found'].includes(path) ||
+  return ['', 'catalogue', 'image-catalogue', 'video-catalogue', 'calculator', 'about', 'cart', 'not-found'].includes(path) ||
     /^product\/[a-z0-9-]+$/.test(path) || Boolean(categoryFromPath(path));
 }
 

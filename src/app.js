@@ -11,6 +11,7 @@ import { mountProductTape } from './product-tape.js';
 import { getPricePresets, getStandardOrder, normalizeDigits } from './quote.js';
 import { categoryFromPath, categoryPath, categoryRoute, isPage, route, routeFromURL, routePath } from './routes.js';
 import { renderHead } from './seo-head.js';
+import { videoCataloguePage } from './video-catalogue.js';
 import { about, footer, header, home, number, productDetail } from './views.js';
 
 const app = document.querySelector('#app');
@@ -131,6 +132,9 @@ function render({ focusPage = false, animateEntry = false } = {}) {
   } else if (path === 'image-catalogue') {
     currentPage = path;
     content = galleryView.galleryPage(language);
+  } else if (path === 'video-catalogue') {
+    currentPage = path;
+    content = videoCataloguePage(t);
   } else if (path.startsWith('product/')) {
     const found = getProduct(path.slice('product/'.length));
     const product = isAvailable(found) ? found : null;
@@ -576,7 +580,7 @@ document.addEventListener('pointerdown', event => {
   const expanded = document.querySelector('.menu-toggle[aria-expanded="true"]');
   if (expanded && !event.target.closest('#main-navigation, .menu-toggle')) setMenuExpanded(expanded, false);
 });
-matchMedia('(max-width: 900px)').addEventListener('change', () => {
+matchMedia('(max-width: 1020px)').addEventListener('change', () => {
   const expanded = document.querySelector('.menu-toggle[aria-expanded="true"]');
   if (expanded) setMenuExpanded(expanded, false);
 });

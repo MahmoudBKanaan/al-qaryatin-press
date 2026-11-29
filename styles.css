@@ -924,7 +924,7 @@ input::placeholder, textarea::placeholder { color: var(--on-surface-variant); op
   to { transform: translateY(0); }
 }
 
-@media (max-width: 1200px) {
+@media (max-width: 1340px) {
   .header-quote { display: none; }
 }
 
@@ -934,7 +934,7 @@ input::placeholder, textarea::placeholder { color: var(--on-surface-variant); op
   .navigation a { padding-inline: .7rem; }
 }
 
-@media (max-width: 900px) {
+@media (max-width: 1020px) {
   :root { --site-header-height: 65px; scroll-padding-block-start: 4.75rem; }
   .header-inner { width: calc(100% - 2rem); display: flex; justify-content: space-between; }
   .header-actions { flex: none; }
@@ -1390,3 +1390,35 @@ body:has(.gallery-viewer[open]) { overflow: hidden; }
 @media (forced-colors: active) {
   .gallery-filter[aria-pressed="true"] { border: 2px solid SelectedItem; }
 }
+
+.video-catalogue { padding-block: clamp(1.5rem, 5vw, 5rem); }
+.video-catalogue-frame {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: .85rem;
+  min-block-size: clamp(19rem, 44vw, 32rem);
+  padding: 4rem clamp(1rem, 4vw, 4rem);
+  overflow: hidden;
+  border-radius: var(--radius);
+  background:
+    radial-gradient(ellipse at 0% 100%, #5b403f99, transparent 53%),
+    radial-gradient(ellipse at 100% 0%, #404760a6, transparent 56%),
+    #1e263f;
+  color: #fffbf4;
+  text-align: center;
+}
+.video-catalogue-frame::before, .video-catalogue-frame::after {
+  content: "";
+  position: absolute;
+  inset-inline: 1.25rem;
+  block-size: 1.65rem;
+  background: radial-gradient(ellipse 3.5px 2.5px at center, #edcf9d80 82%, transparent) center / 1.6rem 100% repeat-x;
+}
+.video-catalogue-frame::before { inset-block-start: .4rem; border-block-end: 1px solid #eacba126; }
+.video-catalogue-frame::after { inset-block-end: .4rem; border-block-start: 1px solid #eacba126; }
+.video-catalogue-frame h1 { font-size: clamp(3.1rem, 7.2vw, 6.6rem); text-wrap: balance; }
+[dir="rtl"] .video-catalogue-frame h1 { font-size: clamp(2.5rem, 6.2vw, 5.3rem); }
+.video-catalogue-frame p { color: #e4d7c4; font-size: clamp(1rem, 1.5vw, 1.2rem); }

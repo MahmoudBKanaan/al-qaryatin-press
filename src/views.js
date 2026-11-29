@@ -74,7 +74,14 @@ export function header(page, t, lang, cartCount = 0, alternateHref) {
       ${brand(lang)}
       <nav id="main-navigation" class="navigation" aria-label="${t.primaryNav}">
         <ul class="navigation-list m3-card-list" role="list">
-          ${[['home', '', t.home], ['catalogue', 'catalogue', t.catalog], ['image-catalogue', 'image-catalogue', t.imageCatalogue], ['calculator', 'calculator', t.calculator], ['about', 'about', t.about]].map(([id, url, text]) =>
+          ${[
+            ['home', '', t.home],
+            ['catalogue', 'catalogue', t.catalog],
+            ['image-catalogue', 'image-catalogue', t.imageCatalogue],
+            ['video-catalogue', 'video-catalogue', t.videoCatalogue],
+            ['calculator', 'calculator', t.calculator],
+            ['about', 'about', t.about],
+          ].map(([id, url, text]) =>
             `<li><a href="${route(url, undefined, lang)}"${page === id || (page === 'product' && id === 'catalogue') ? ' aria-current="page"' : ''}>${text}</a></li>`).join('')}
         </ul>
       </nav>
@@ -96,6 +103,7 @@ export function footer(t, lang) {
         <ul class="footer-nav-list m3-card-list" role="list">
           <li><a href="${route('catalogue', undefined, lang)}">${t.catalog}</a></li>
           <li><a href="${route('image-catalogue', undefined, lang)}">${t.imageCatalogue}</a></li>
+          <li><a href="${route('video-catalogue', undefined, lang)}">${t.videoCatalogue}</a></li>
           <li><a href="${route('calculator', undefined, lang)}">${t.calculator}</a></li>
           <li><a href="${route('about', undefined, lang)}">${t.about}</a></li>
         </ul>
