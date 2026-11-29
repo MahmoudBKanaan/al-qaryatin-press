@@ -4,7 +4,7 @@ import { normalizeDigits } from './quote.js';
 import { route } from './routes.js';
 import { categoryChip, escapeHtml, label, localeId, number, productGrid } from './views.js';
 
-function normalized(value) {
+export function normalizeCatalogueSearch(value) {
   return normalizeDigits(value.toLocaleLowerCase().normalize('NFKC'))
     .replace(/[ًٌٍَُِّْـ]/g, '').replace(/[إأآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه')
     .replace(/[-‐‑–—]/g, ' ')
@@ -12,11 +12,11 @@ function normalized(value) {
 }
 
 export function catalogueResults(catalogue, t, lang) {
-  const tokens = normalized(catalogue.query).split(/\s+/).filter(Boolean);
+  const tokens = normalizeCatalogueSearch(catalogue.query).split(/\s+/).filter(Boolean);
   const items = products.filter(product => {
     if (!isAvailable(product) || (catalogue.category !== 'all' && catalogue.category !== product.category)) return false;
     const category = categories.find(item => item.id === product.category);
-    const searchable = normalized([
+    const searchable = normalizeCatalogueSearch([
       product.name, product.nameAr, product.code, product.catalogCategory, category.label, category.labelAr,
       product.description, product.descriptionAr, product.material, product.materialAr, product.specifications, product.specificationsAr,
     ].join(' '));

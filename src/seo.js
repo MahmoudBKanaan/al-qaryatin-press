@@ -35,6 +35,12 @@ const pages = {
     ar: ['كتالوج المطبوعات والتغليف',
       'تصفّح كروت وبروشورات وعلب وأكياس وملصقات ولوحات مطابع القريتين في حفر الباطن. قارن المقاسات وتقديرات الأسعار قبل الطلب.'],
   },
+  'image-catalogue': {
+    en: ['Image Catalogue of Print, Packaging & Signage',
+      'Explore the Al Qaryatin Press image catalogue for examples of printed stationery, packaging, signs, displays and gifts. Open any image for a closer look.'],
+    ar: ['كتالوج صور المطبوعات والتغليف واللوحات',
+      'تصفّح صور مطابع القريتين للاطلاع على نماذج من المطبوعات والتغليف واللوحات ووسائل العرض والهدايا. افتح أي صورة لمشاهدة تفاصيلها.'],
+  },
   calculator: {
     en: ['Printing Cost Calculator & Quote Request',
       'Estimate printing costs in Saudi riyals by product, size and quantity. Add finishes and send your specifications to Al Qaryatin Press for a print quote.'],
@@ -178,6 +184,10 @@ function contentSchema(path, lang, label, description, category) {
     return businessSchema(lang, pageNode(path, lang, label, description, type));
   }
   if (path === 'calculator') return schema(pageNode(path, lang, label, description));
+  if (path === 'image-catalogue') {
+    const trail = breadcrumbNode(path, lang, [['', copy[lang].home], [path, copy[lang].imageCatalogue]]);
+    return schema({ ...pageNode(path, lang, label, description, 'CollectionPage'), breadcrumb: { '@id': trail['@id'] } }, trail);
+  }
   if (path !== 'catalogue' && !category) return null;
   const items = products.filter(product => isAvailable(product) && (!category || product.category === category.id));
   const collection = {
@@ -214,9 +224,14 @@ export function pageMetadata(path = '', lang = 'en') {
     ? ['الصفحة غير موجودة', 'ارجع إلى مطابع القريتين أو تصفّح كتالوج المطبوعات.']
     : ['Page not found', 'Visit Al Qaryatin Press or browse our print catalogue.']);
   const preview = category && products.find(product => isAvailable(product) && product.category === category.id);
-  const share = preview
-    ? shareImage(preview.image, arabic ? preview.nameAr : preview.name)
-    : shareImage(heroImage, arabic ? 'كتيب وبطاقات ومجلد مطبوعة بألوان كحلية وذهبية' : 'A printed booklet, cards and presentation folder in navy and gold');
+  let share;
+  if (preview) {
+    share = shareImage(preview.image, arabic ? preview.nameAr : preview.name);
+  } else if (path === 'image-catalogue') {
+    share = shareImage('image-catalogue.jpg', arabic ? 'كتالوج مطبوع وعلب هدايا وبطاقات أعمال' : 'A printed catalogue, gift boxes and business cards');
+  } else {
+    share = shareImage(heroImage, arabic ? 'كتيب وبطاقات ومجلد مطبوعة بألوان كحلية وذهبية' : 'A printed booklet, cards and presentation folder in navy and gold');
+  }
   const name = arabic ? business.nameAr : business.name;
   return {
     title: path === '' ? `${name} | ${label}` : `${label} | ${name}`,

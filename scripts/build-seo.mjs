@@ -4,6 +4,8 @@ import { cartPage } from '../src/cart-view.js';
 import { cataloguePage } from '../src/catalogue-view.js';
 import { categories, isAvailable, products } from '../src/catalog.js';
 import { copy } from '../src/copy.js';
+import { galleryImages } from '../src/gallery-data.js';
+import { galleryPage } from '../src/gallery-view.js';
 import { categoryPath, route, routePath } from '../src/routes.js';
 import { about, escapeHtml, footer, header, home, productDetail } from '../src/views.js';
 
@@ -35,16 +37,16 @@ function renderDocument(template, { path, page, content, baseHref }, lang, index
     .replace(hooks.base, `<base href="${baseHref ?? ('../'.repeat(depth) || './')}">`)
     .replace(hooks.head, () => `<!-- page-head:start -->\n${renderHead(path, lang, { indexable: indexable && page !== 'cart' })}\n  <!-- page-head:end -->`)
     .replace(hooks.skip, () => `<a class="skip-link" href="${escapeHtml(route(path, undefined, lang))}#main">${escapeHtml(t.skip)}</a>`)
-    .replace(hooks.app, () => `<div id="app" data-prerendered-page="${page}" data-prerendered-route="${escapeHtml(routePath(path, lang))}">${app}</div>`)
-    .replace(hooks.noscript, () => `<noscript><p class="noscript">${noscript}</p></noscript>`);
+    .replace(hooks.noscript, () => `<noscript><p class="noscript">${noscript}</p></noscript>`)
+    .replace(hooks.app, () => `<div id="app" data-prerendered-page="${page}" data-prerendered-route="${escapeHtml(routePath(path, lang))}">${app}</div>`);
 }
 
-function sitemapEntry({ path, image }, lang, siteUrl) {
+function sitemapEntry({ path, images = [] }, lang, siteUrl) {
   const url = language => escapeHtml(new URL(routePath(path, language), siteUrl).href);
   return `  <url>\n    <loc>${url(lang)}</loc>\n` +
     ['en', 'ar', 'x-default'].map(language =>
       `    <xhtml:link rel="alternate" hreflang="${language}" href="${url(language === 'x-default' ? 'en' : language)}"/>\n`).join('') +
-    (image ? `    <image:image><image:loc>${escapeHtml(new URL(image, siteUrl).href)}</image:loc></image:image>\n` : '') +
+    images.map(image => `    <image:image><image:loc>${escapeHtml(new URL(image, siteUrl).href)}</image:loc></image:image>\n`).join('') +
     '  </url>';
 }
 
@@ -80,8 +82,10 @@ export async function buildSeo(dist, { indexable, mountPath = '/' }) {
     await removeStalePages(dist, lang, 'product', availableIds);
     await removeStalePages(dist, lang, 'catalogue', categoryIds);
     const documents = [
-      { path: '', page: 'home', content: home(t, lang), image: 'media/hero-print.webp' },
+      { path: '', page: 'home', content: home(t, lang), images: ['media/hero-print.webp'] },
       { path: 'catalogue', page: 'catalogue', content: cataloguePage(catalogue, t, lang) },
+      { path: 'image-catalogue', page: 'image-catalogue', content: galleryPage(lang),
+        images: galleryImages.map(image => `media/gallery/full/${image.id}.webp`) },
       ...categories.map(category => ({
         path: categoryPath(category.id), page: 'catalogue',
         content: cataloguePage({ ...catalogue, category: category.id }, t, lang),
@@ -91,7 +95,7 @@ export async function buildSeo(dist, { indexable, mountPath = '/' }) {
       { path: 'cart', page: 'cart', content: cartPage([], t, lang) },
       ...available.map(product => {
         const related = available.filter(item => item.id !== product.id && item.category === product.category).slice(0, 3);
-        return { path: `product/${product.id}`, page: 'product', content: productDetail(product, t, lang, related), image: product.image };
+        return { path: `product/${product.id}`, page: 'product', content: productDetail(product, t, lang, related), images: [product.image] };
       }),
     ];
     for (const document of documents) {

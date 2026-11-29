@@ -55,7 +55,7 @@ http.createServer((request, response) => {
       }
     }
     const isHtml = knownPage(page);
-    const isAsset = /^\/(?:sitemap\.xml|robots\.txt|styles\.css|src\/[^/]+\.js|app\/[a-f0-9]{16}\/[^/]+\.js|(?:media|media\/share|fonts)\/[^/]+)$/.test(pathname);
+    const isAsset = /^\/(?:sitemap\.xml|robots\.txt|styles\.css|src\/[^/]+\.js|app\/[a-f0-9]{16}\/[^/]+\.js|(?:media|media\/share|fonts)\/[^/]+|media\/gallery\/(?:thumb|full)\/[a-z0-9-]+\.webp)$/.test(pathname);
     if (!isHtml && !isAsset) {
       notFound(response, page?.lang);
       return;

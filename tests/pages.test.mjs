@@ -10,6 +10,7 @@ import { calculatorPage, makeBrief } from '../dist/src/calculator-view.js';
 import { cataloguePage, catalogueResults } from '../dist/src/catalogue-view.js';
 import { cartPage } from '../dist/src/cart-view.js';
 import { copy } from '../dist/src/copy.js';
+import { galleryCategories, galleryImages } from '../dist/src/gallery-data.js';
 import { addCartItem, describeCartItem, orderMessage, persistCart, readCart, removeCartItem, summarizeCart, updateCartQuantity, whatsappOrderUrl } from '../dist/src/cart.js';
 import { paperFoot } from '../dist/src/paper-chase-art.js';
 import { createPaperChaseRoute, paperChaseDuration, paperChaseFrame } from '../dist/src/paper-chase.js';
@@ -112,7 +113,7 @@ test('the bilingual sitemap lists every public page with reciprocal language lin
   assert.match(sitemap, /xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9"/);
   const blocks = [...sitemap.matchAll(/<url>([\s\S]*?)<\/url>/g)];
   const byUrl = new Map(blocks.map(([, block]) => [block.match(/<loc>([^<]+)<\/loc>/)[1], block]));
-  const paths = ['', 'catalogue/', 'calculator/', 'about/', ...categories.map(category => `catalogue/${category.id}/`), ...products.map(product => `product/${product.id}/`)];
+  const paths = ['', 'catalogue/', 'image-catalogue/', 'calculator/', 'about/', ...categories.map(category => `catalogue/${category.id}/`), ...products.map(product => `product/${product.id}/`)];
   assert.equal(blocks.length, paths.length * 2);
   assert.equal(byUrl.size, blocks.length, 'The sitemap has no duplicate URLs');
 
@@ -201,6 +202,37 @@ test('localized home, catalogue and product content is crawlable without running
     assert.deepEqual(breadcrumbs.itemListElement.map(crumb => crumb.item), [
       publishedSite + prefix, publishedSite + prefix + 'catalogue/', publishedSite + prefix + `catalogue/${product.category}/`, publishedSite + prefix + `product/${product.id}/`,
     ]);
+  }
+});
+
+test('the bilingual image catalogue publishes a labelled thumbnail and full-size image for each entry', async () => {
+  const ids = galleryImages.map(image => image.id);
+  const groups = new Set(galleryCategories.map(category => category.id));
+  assert.equal(new Set(ids).size, ids.length);
+  assert.deepEqual(new Set(galleryImages.map(image => image.category)), groups);
+  for (const size of ['thumb', 'full']) {
+    const files = await readdir(new URL(`media/gallery/${size}/`, site));
+    assert.deepEqual(files.sort(), ids.map(id => id + '.webp').sort());
+  }
+
+  const sitemap = await readFile(new URL('sitemap.xml', site), 'utf8');
+  for (const lang of ['en', 'ar']) {
+    const prefix = lang === 'ar' ? 'ar/' : '';
+    const path = prefix + 'image-catalogue/';
+    const doc = await documentMarkup(path);
+    const landing = await documentMarkup(prefix);
+    const href = `href="./${path}"`;
+    assert.ok(landing.includes(href));
+    assert.ok(doc.includes(href + ' aria-current="page">' + copy[lang].imageCatalogue));
+    assert.ok(doc.includes('media/share/image-catalogue.jpg'));
+    assert.ok(schemaGraph(doc).some(node => node['@type'] === 'CollectionPage' && node.inLanguage === lang));
+    const pageEntry = sitemap.split('<url>').find(entry => entry.includes(`<loc>${publishedSite + path}</loc>`));
+    assert.ok(pageEntry);
+    for (const image of galleryImages) {
+      const fullPath = 'media/gallery/full/' + image.id + '.webp';
+      assert.ok(doc.includes(fullPath) && doc.includes(escapeHtml(image[lang])), `${lang} ${image.id}`);
+      assert.ok(pageEntry.includes(`<image:loc>${publishedSite + fullPath}</image:loc>`), image.id);
+    }
   }
 });
 
@@ -468,7 +500,7 @@ test('search crawlers can discover the sitemap and receive non-indexable error d
 });
 
 test('published pages and order controls use only the selected language', async () => {
-  const paths = ['', 'catalogue/', 'calculator/', 'about/', 'cart/', ...categories.map(category => `catalogue/${category.id}/`), ...products.map(product => `product/${product.id}/`)];
+  const paths = ['', 'catalogue/', 'image-catalogue/', 'calculator/', 'about/', 'cart/', ...categories.map(category => `catalogue/${category.id}/`), ...products.map(product => `product/${product.id}/`)];
   const brochure = getProduct('brochures-and-flyers');
   const garmentPrinting = getProduct('dtf-garment-printing');
 

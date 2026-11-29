@@ -32,6 +32,8 @@ let cart = readCart();
 let noticeTimer;
 let unmountHeroCarousel = () => {};
 let unmountPaperChase = () => {};
+let galleryView;
+let unmountGallery;
 let paperChasePlayed = false;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let activePageTransition;
@@ -126,6 +128,9 @@ function render({ focusPage = false, animateEntry = false } = {}) {
     currentPage = 'catalogue';
     catalogue = readCatalogue(params, category);
     content = cataloguePage(catalogue, t, language, params);
+  } else if (path === 'image-catalogue') {
+    currentPage = path;
+    content = galleryView.galleryPage(language);
   } else if (path.startsWith('product/')) {
     const found = getProduct(path.slice('product/'.length));
     const product = isAvailable(found) ? found : null;
@@ -162,6 +167,8 @@ function render({ focusPage = false, animateEntry = false } = {}) {
   const alternate = route(currentPage === 'not-found' ? '' : path, params, language === 'ar' ? 'en' : 'ar');
   unmountHeroCarousel();
   unmountPaperChase();
+  unmountGallery?.();
+  unmountGallery = undefined;
   app.innerHTML = header(currentPage, t, language, cart.length, alternate) +
     `<main id="main"${animateEntry ? ' class="page-enter"' : ''} tabindex="-1">${content}</main>` +
     footer(t, language) + briefDialog(t);
@@ -183,15 +190,29 @@ function mountPageControls() {
     onPlay() { paperChasePlayed = true; },
   });
   if (currentPage === 'catalogue') revealCatalogueCategory();
+  if (currentPage === 'image-catalogue') unmountGallery = galleryView.mountGallery(app.querySelector('#main'), language);
 }
 
-function renderNavigation({ commit, switchLanguage = false, selectCategory = false } = {}) {
+function renderNavigation({ path = readRoute().path, commit, switchLanguage = false, selectCategory = false } = {}) {
   const request = ++navigationRequest;
   activePageTransition?.skipTransition();
 
-  function update(animateEntry) {
+  async function update(animateEntry) {
     // A skipped native transition can still call its update after a newer navigation.
     if (request !== navigationRequest) return;
+    if (path === 'image-catalogue' && !galleryView) {
+      try {
+        galleryView = await import('./gallery-view.js');
+      } catch (error) {
+        if (request === navigationRequest) {
+          console.error(error);
+          commit?.();
+          location.reload();
+        }
+        return;
+      }
+      if (request !== navigationRequest) return;
+    }
     commit?.();
     render({ focusPage: !switchLanguage && !selectCategory, animateEntry });
     if (switchLanguage) app.querySelector('.language').focus({ preventScroll: true });
@@ -402,6 +423,7 @@ app.addEventListener('click', event => {
       }
       const switchLanguage = link.dataset.action === 'language';
       renderNavigation({
+        path: next.path,
         switchLanguage,
         selectCategory: link.classList.contains('filter-chip'),
         commit() {
@@ -565,4 +587,5 @@ window.addEventListener('popstate', () => renderNavigation());
 window.addEventListener('hashchange', () => {
   if (location.hash.startsWith('#/')) renderNavigation();
 });
-if (!usePrerenderedDocument()) render();
+if (readRoute().path === 'image-catalogue') galleryView = await import('./gallery-view.js');
+if (navigationRequest === 0 && !usePrerenderedDocument()) render();
