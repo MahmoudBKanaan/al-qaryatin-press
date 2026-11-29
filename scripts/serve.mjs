@@ -3,7 +3,7 @@ import { createReadStream, existsSync, readFileSync, statSync } from 'node:fs';
 import { dirname, extname, join, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { getProduct, isAvailable } from '../src/catalog.js';
-import { isPage, routeFromURL, routePath } from '../src/routes.js';
+import { DEFAULT_LANGUAGE, isPage, routeFromURL } from '../src/routes.js';
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const useDist = process.argv.includes('--dist');
@@ -30,8 +30,8 @@ function knownPage(page) {
     (!page.path.startsWith('product/') || isAvailable(getProduct(page.path.slice('product/'.length))));
 }
 
-function notFound(response, lang) {
-  const fallback = join(appRoot, lang === 'ar' ? 'ar' : '', '404.html');
+function notFound(response, lang = DEFAULT_LANGUAGE) {
+  const fallback = join(appRoot, lang, '404.html');
   if (useDist && existsSync(fallback)) {
     response.writeHead(404, { 'Content-Type': types['.html'] });
     createReadStream(fallback).pipe(response);
@@ -45,28 +45,19 @@ http.createServer((request, response) => {
     const url = new URL(request.url, baseURL);
     const pathname = decodeURIComponent(url.pathname);
     const page = routeFromURL(url, baseURL);
-    if (/^\/en(?:\/|$)/.test(pathname)) {
-      const englishPath = new URL(url);
-      englishPath.pathname = url.pathname.slice('/en'.length) || '/';
-      const english = routeFromURL(englishPath, baseURL);
-      if (english.lang === 'en' && knownPage(english)) {
-        response.writeHead(301, { Location: '/' + routePath(english.path, 'en') + url.search }).end();
-        return;
-      }
-    }
     const isHtml = knownPage(page);
     const isAsset = /^\/(?:sitemap\.xml|robots\.txt|styles\.css|src\/[^/]+\.js|app\/[a-f0-9]{16}\/[^/]+\.js|(?:media|media\/share|fonts)\/[^/]+|media\/gallery\/(?:thumb|full)\/[a-z0-9-]+\.webp)$/.test(pathname);
     if (!isHtml && !isAsset) {
       notFound(response, page?.lang);
       return;
     }
-    const directory = isHtml ? routePath(page.path, page.lang) : '';
+    const directory = isHtml ? pathname.split('/').filter(part => part && part !== 'index.html').join('/') : '';
     if (isHtml && !pathname.endsWith('/') && !pathname.endsWith('/index.html')) {
-      response.writeHead(301, { Location: '/' + directory + url.search }).end();
+      response.writeHead(301, { Location: '/' + directory + '/' + url.search }).end();
       return;
     }
     const base = /^\/(?:media|fonts)\//.test(pathname) ? mediaRoot : appRoot;
-    const relative = isHtml ? (useDist ? directory : '') + 'index.html' : pathname.slice(1);
+    const relative = isHtml ? join(useDist ? directory : '', 'index.html') : pathname.slice(1);
     const target = resolve(base, relative);
     if (!target.startsWith(base + sep) || !existsSync(target) || !statSync(target).isFile()) {
       notFound(response, page?.lang);

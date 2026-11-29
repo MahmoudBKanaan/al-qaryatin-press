@@ -49,27 +49,30 @@ export function verifyJpeg(bytes, { image, width, height }) {
   assert.fail(`Missing supported JPEG frame header at ${image}`);
 }
 
-async function checkPublishedPage(canonical) {
+async function checkPublishedPage(url, canonical = url) {
   const options = {
     headers: { 'User-Agent': 'WhatsApp/2.24.10.74 A' },
     redirect: 'error',
   };
-  const page = await fetch(canonical, { ...options, signal: AbortSignal.timeout(10_000) });
-  assert.equal(page.status, 200, canonical);
+  const page = await fetch(url, { ...options, signal: AbortSignal.timeout(10_000) });
+  assert.equal(page.status, 200, url);
   assert.match(page.headers.get('content-type') || '', /^text\/html\b/i);
   const preview = readPreview(await page.text(), canonical);
   const image = await fetch(preview.image, { ...options, signal: AbortSignal.timeout(10_000) });
   assert.equal(image.status, 200, preview.image.href);
   assert.match(image.headers.get('content-type') || '', /^image\/jpeg\b/i);
   verifyJpeg(Buffer.from(await image.arrayBuffer()), preview);
-  console.log(`Verified ${canonical} → ${preview.image.pathname} (${preview.width}×${preview.height})`);
+  console.log(`Verified ${url} → ${preview.image.pathname} (${preview.width}×${preview.height})`);
 }
 
 if (import.meta.main) {
-  const urls = ['https://qaryatain.com/', 'https://qaryatain.com/ar/product/business-cards/'];
   for (let attempt = 1; ; attempt++) {
     try {
-      await Promise.all(urls.map(checkPublishedPage));
+      await Promise.all([
+        checkPublishedPage('https://qaryatain.com/', 'https://qaryatain.com/ar/'),
+        checkPublishedPage('https://qaryatain.com/en/product/business-cards/'),
+        checkPublishedPage('https://qaryatain.com/ar/product/business-cards/'),
+      ]);
       break;
     } catch (error) {
       if (attempt === 3) throw error;

@@ -1,11 +1,11 @@
 import { business } from './catalog.js';
-import { routePath } from './routes.js';
+import { DEFAULT_LANGUAGE, routePath } from './routes.js';
 import { pageMetadata, SITE_URL } from './seo.js';
 import { escapeHtml, label } from './views.js';
 
 export { SITE_URL };
 
-export function renderHead(path, lang, { indexable }) {
+export function renderHead(path, lang = DEFAULT_LANGUAGE, { indexable }) {
   const page = pageMetadata(path, lang);
   const canonical = new URL(routePath(path, lang), SITE_URL).href;
   const allowIndex = indexable && page.indexable;
@@ -21,7 +21,7 @@ export function renderHead(path, lang, { indexable }) {
       link('canonical', canonical),
       link('alternate', localized('en'), 'en'),
       link('alternate', localized('ar'), 'ar'),
-      link('alternate', localized('en'), 'x-default'),
+      link('alternate', localized(DEFAULT_LANGUAGE), 'x-default'),
     ] : []),
     meta('property', 'og:type', page.type),
     meta('property', 'og:title', page.title),

@@ -1,5 +1,6 @@
 import { categories } from './catalog.js';
 import { icon } from './icons.js';
+import { DEFAULT_LANGUAGE } from './routes.js';
 
 const preference = 'qaryatin-product-tape-paused';
 const labels = {
@@ -11,7 +12,7 @@ export function mountProductTape(root) {
   if (!root) return () => {};
 
   let paused = false;
-  let language = 'en';
+  let language = DEFAULT_LANGUAGE;
   try {
     paused = globalThis.localStorage?.getItem(preference) === 'true';
   } catch { /* A site can run with storage disabled. */ }
@@ -60,7 +61,7 @@ export function mountProductTape(root) {
 
   return function updateProductTape(lang, controls) {
     controls?.append(button);
-    const next = lang === 'ar' ? 'ar' : 'en';
+    const next = lang === 'en' ? 'en' : DEFAULT_LANGUAGE;
     if (next !== language) {
       language = next;
       updateLabel();

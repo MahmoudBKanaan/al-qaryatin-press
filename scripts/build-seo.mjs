@@ -6,7 +6,7 @@ import { categories, isAvailable, products } from '../src/catalog.js';
 import { copy } from '../src/copy.js';
 import { galleryImages } from '../src/gallery-data.js';
 import { galleryPage } from '../src/gallery-view.js';
-import { categoryPath, route, routePath } from '../src/routes.js';
+import { categoryPath, DEFAULT_LANGUAGE, route, routePath } from '../src/routes.js';
 import { videoCataloguePage } from '../src/video-catalogue.js';
 import { about, escapeHtml, footer, header, home, productDetail } from '../src/views.js';
 
@@ -14,7 +14,7 @@ const languages = ['en', 'ar'];
 const catalogue = { category: 'all', query: '', order: '' };
 const emptyQuote = { productId: '', quantity: '', preset: 0, options: [], extraEnabled: false, extra: '' };
 const hooks = {
-  html: '<html lang="en" dir="ltr" data-site-private>',
+  html: '<html lang="ar" dir="rtl" data-site-private>',
   base: '<base href="./">',
   head: /<!-- page-head:start -->[\s\S]*?<!-- page-head:end -->/,
   skip: /<a class="skip-link" href="#main">[^<]*<\/a>/,
@@ -22,10 +22,11 @@ const hooks = {
   noscript: /<noscript>[\s\S]*?<\/noscript>/,
 };
 
-function renderDocument(template, { path, page, content, baseHref }, lang, indexable, renderHead) {
+function renderDocument(template, { path, page, content, outputPath, baseHref }, lang, indexable, renderHead) {
   const t = copy[lang];
   const arabic = lang === 'ar';
-  const depth = routePath(path, lang).split('/').filter(Boolean).length;
+  const documentPath = outputPath ?? routePath(path, lang);
+  const depth = documentPath.split('/').filter(Boolean).length;
   const alternate = route(page === 'not-found' ? '' : path, undefined, arabic ? 'en' : 'ar');
   const app = header(page, t, lang, 0, alternate) +
     `<main id="main" tabindex="-1">${content}</main>` + footer(t, lang);
@@ -37,7 +38,7 @@ function renderDocument(template, { path, page, content, baseHref }, lang, index
     .replace(hooks.html, `<html lang="${lang}" dir="${arabic ? 'rtl' : 'ltr'}"${indexable ? '' : ' data-site-private'}>`)
     .replace(hooks.base, `<base href="${baseHref ?? ('../'.repeat(depth) || './')}">`)
     .replace(hooks.head, () => `<!-- page-head:start -->\n${renderHead(path, lang, { indexable: indexable && page !== 'cart' })}\n  <!-- page-head:end -->`)
-    .replace(hooks.skip, () => `<a class="skip-link" href="${escapeHtml(route(path, undefined, lang))}#main">${escapeHtml(t.skip)}</a>`)
+    .replace(hooks.skip, () => `<a class="skip-link" href="./${escapeHtml(documentPath)}#main">${escapeHtml(t.skip)}</a>`)
     .replace(hooks.noscript, () => `<noscript><p class="noscript">${noscript}</p></noscript>`)
     .replace(hooks.app, () => `<div id="app" data-prerendered-page="${page}" data-prerendered-route="${escapeHtml(routePath(path, lang))}">${app}</div>`);
 }
@@ -46,13 +47,12 @@ function sitemapEntry({ path, images = [] }, lang, siteUrl) {
   const url = language => escapeHtml(new URL(routePath(path, language), siteUrl).href);
   return `  <url>\n    <loc>${url(lang)}</loc>\n` +
     ['en', 'ar', 'x-default'].map(language =>
-      `    <xhtml:link rel="alternate" hreflang="${language}" href="${url(language === 'x-default' ? 'en' : language)}"/>\n`).join('') +
+      `    <xhtml:link rel="alternate" hreflang="${language}" href="${url(language === 'x-default' ? DEFAULT_LANGUAGE : language)}"/>\n`).join('') +
     images.map(image => `    <image:image><image:loc>${escapeHtml(new URL(image, siteUrl).href)}</image:loc></image:image>\n`).join('') +
     '  </url>';
 }
 
-async function removeStalePages(dist, lang, parent, availableIds) {
-  const directory = new URL(routePath(parent, lang), dist);
+async function removeStalePages(directory, availableIds) {
   const entries = await readdir(directory, { withFileTypes: true }).catch(error => {
     if (error.code === 'ENOENT') return [];
     throw error;
@@ -77,11 +77,14 @@ export async function buildSeo(dist, { indexable, mountPath = '/' }) {
   const availableIds = new Set(available.map(product => product.id));
   const categoryIds = new Set(categories.map(category => category.id));
   const sitemap = [];
-  const redirects = [];
   for (const lang of languages) {
     const t = copy[lang];
-    await removeStalePages(dist, lang, 'product', availableIds);
-    await removeStalePages(dist, lang, 'catalogue', categoryIds);
+    const prefixes = [routePath('', lang)];
+    if (lang === DEFAULT_LANGUAGE) prefixes.push('');
+    for (const prefix of prefixes) {
+      await removeStalePages(new URL(prefix + 'product/', dist), availableIds);
+      await removeStalePages(new URL(prefix + 'catalogue/', dist), categoryIds);
+    }
     const documents = [
       { path: '', page: 'home', content: home(t, lang), images: ['media/hero-print.webp'] },
       { path: 'catalogue', page: 'catalogue', content: cataloguePage(catalogue, t, lang) },
@@ -101,25 +104,24 @@ export async function buildSeo(dist, { indexable, mountPath = '/' }) {
       }),
     ];
     for (const document of documents) {
-      const directory = new URL(routePath(document.path, lang), dist);
-      await mkdir(directory, { recursive: true });
-      await writeFile(new URL('index.html', directory), renderDocument(template, document, lang, indexable, renderHead));
-      if (indexable && document.page !== 'cart') sitemap.push(sitemapEntry(document, lang, siteUrl));
-      if (lang === 'en') {
-        const path = routePath(document.path, lang);
-        const alias = '/en/' + path;
-        redirects.push(`${alias.slice(0, -1)} /${path} 301`, `${alias} /${path} 301`);
+      for (const prefix of prefixes) {
+        const path = prefix + (document.path ? document.path + '/' : '');
+        const directory = new URL(path, dist);
+        await mkdir(directory, { recursive: true });
+        await writeFile(new URL('index.html', directory), renderDocument(template, { ...document, outputPath: path }, lang, indexable, renderHead));
       }
+      if (indexable && document.page !== 'cart') sitemap.push(sitemapEntry(document, lang, siteUrl));
     }
     // Cloudflare serves the closest 404.html in the requested directory tree.
     // The request path may be at any depth, so root all recovery links at the hosting mount.
     const error = { page: 'not-found', path: 'not-found', baseHref: mountPath, content: productDetail(null, t, lang, []) };
-    const fallback = new URL(routePath('', lang) + '404.html', dist);
-    await writeFile(fallback, renderDocument(template, error, lang, indexable, renderHead));
+    const fallback = renderDocument(template, error, lang, indexable, renderHead);
+    for (const prefix of prefixes) await writeFile(new URL(prefix + '404.html', dist), fallback);
   }
 
   const sitemapFile = new URL('sitemap.xml', dist);
-  await writeFile(new URL('_redirects', dist), redirects.join('\n') + '\n');
+  // Older builds redirected /en/ to the unprefixed documents.
+  await rm(new URL('_redirects', dist), { force: true });
   const robots = indexable
     ? `User-agent: *\nAllow: /\n\nSitemap: ${new URL('sitemap.xml', siteUrl).href}\n`
     : 'User-agent: *\nDisallow: /\n';

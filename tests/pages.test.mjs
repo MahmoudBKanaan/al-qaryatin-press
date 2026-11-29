@@ -15,11 +15,17 @@ import { addCartItem, describeCartItem, orderMessage, persistCart, readCart, rem
 import { paperFoot } from '../dist/src/paper-chase-art.js';
 import { createPaperChaseRoute, paperChaseDuration, paperChaseFrame } from '../dist/src/paper-chase.js';
 import { mountProductTape } from '../dist/src/product-tape.js';
+import { route, routeFromURL } from '../dist/src/routes.js';
 import { readPreview, verifyJpeg } from '../scripts/verify-link-preview.mjs';
 
 const site = new URL('../dist/', import.meta.url);
 const publishedSite = 'https://qaryatain.com/';
 const mirrorSite = 'https://mahmoudbkanaan.github.io/al-qaryatin-press/';
+const indexablePaths = [
+  '', 'catalogue/', 'image-catalogue/', 'video-catalogue/', 'calculator/', 'about/',
+  ...categories.map(category => `catalogue/${category.id}/`),
+  ...products.map(product => `product/${product.id}/`),
+];
 
 function documentMarkup(path) {
   return readFile(new URL(`${path}index.html`, site), 'utf8');
@@ -43,7 +49,7 @@ test('the site ships valid scripts, mockups, and bundled Arabic fonts', async ()
   assert.equal(favicon.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
   assert.equal(favicon.readUInt32BE(16), 96);
   assert.equal(favicon.readUInt32BE(20), 96);
-  for (const path of ['', 'ar/']) {
+  for (const path of ['', 'ar/', 'en/']) {
     assert.match(await documentMarkup(path), /rel="icon" type="image\/png" sizes="96x96" href="\.\/media\/favicon\.png"/);
   }
   const modules = await readdir(new URL('src/', site));
@@ -104,8 +110,28 @@ test('published source and navigation use a single public catalogue', async () =
     const source = await readFile(new URL(filename, site), 'utf8');
     assert.doesNotMatch(source, /agency|agencies|الوكالات|قناة البيع|data-channel|m[²³]|م[²³]|square metr|cubic metr|متر مربع|متر مكعب|catalogue pricing basis/i, filename);
   }
-  assert.equal(productRoute('business-cards'), './product/business-cards/');
-  assert.equal(quoteRoute('business-cards'), './calculator/?product=business-cards');
+  assert.equal(productRoute('business-cards'), './ar/product/business-cards/');
+  assert.equal(quoteRoute('business-cards'), './ar/calculator/?product=business-cards');
+});
+
+test('unprefixed SPA routes default to Arabic and explicit locales survive deep links', () => {
+  const query = new URLSearchParams({ q: 'A4' });
+  assert.equal(route(), './ar/');
+  assert.equal(route('catalogue', query), './ar/catalogue/?q=A4');
+  assert.equal(route('catalogue', query, 'en'), './en/catalogue/?q=A4');
+  for (const origin of [publishedSite, mirrorSite]) {
+    const base = new URL(origin);
+    for (const [pathname, lang] of [
+      ['', 'ar'], ['catalogue/', 'ar'], ['ar/catalogue/', 'ar'], ['en/catalogue/', 'en'],
+      ['en/catalogue/index.html', 'en'],
+    ]) {
+      const url = new URL(pathname + '?q=A4', base);
+      const current = routeFromURL(url, base);
+      assert.equal(current.lang, lang, url.href);
+      assert.equal(current.path, pathname ? 'catalogue' : '', url.href);
+      assert.equal(current.params.get('q'), 'A4');
+    }
+  }
 });
 
 test('the bilingual sitemap lists every public page with reciprocal language links and self-canonicals', async () => {
@@ -113,15 +139,14 @@ test('the bilingual sitemap lists every public page with reciprocal language lin
   assert.match(sitemap, /xmlns="http:\/\/www\.sitemaps\.org\/schemas\/sitemap\/0\.9"/);
   const blocks = [...sitemap.matchAll(/<url>([\s\S]*?)<\/url>/g)];
   const byUrl = new Map(blocks.map(([, block]) => [block.match(/<loc>([^<]+)<\/loc>/)[1], block]));
-  const paths = ['', 'catalogue/', 'image-catalogue/', 'video-catalogue/', 'calculator/', 'about/', ...categories.map(category => `catalogue/${category.id}/`), ...products.map(product => `product/${product.id}/`)];
-  assert.equal(blocks.length, paths.length * 2);
+  assert.equal(blocks.length, indexablePaths.length * 2);
   assert.equal(byUrl.size, blocks.length, 'The sitemap has no duplicate URLs');
 
-  await Promise.all(paths.map(async path => {
-    const en = publishedSite + path;
+  await Promise.all(indexablePaths.map(async path => {
+    const en = publishedSite + 'en/' + path;
     const ar = publishedSite + 'ar/' + path;
-    const alternates = { en, ar, 'x-default': en };
-    for (const [route, canonical] of [[path, en], ['ar/' + path, ar]]) {
+    const alternates = { en, ar, 'x-default': ar };
+    for (const [route, canonical] of [['en/' + path, en], ['ar/' + path, ar]]) {
       const entry = byUrl.get(canonical);
       assert.ok(entry, canonical);
       assert.deepEqual(Object.fromEntries(alternateLinks(entry)), alternates, canonical);
@@ -142,7 +167,7 @@ test('the bilingual sitemap lists every public page with reciprocal language lin
     }
   }));
 
-  for (const route of ['cart/', 'ar/cart/']) {
+  for (const route of ['cart/', 'ar/cart/', 'en/cart/']) {
     const cart = await documentMarkup(route);
     assert.ok(!byUrl.has(publishedSite + route), route);
     assert.match(cart, /\bname="robots" content="noindex,follow"/);
@@ -150,11 +175,27 @@ test('the bilingual sitemap lists every public page with reciprocal language lin
   }
 });
 
+test('every unprefixed page serves Arabic before JavaScript, with working asset and English links', async () => {
+  const paths = [...indexablePaths, 'cart/'];
+  await Promise.all(paths.map(async path => {
+    const [entry, arabic] = await Promise.all([documentMarkup(path), documentMarkup('ar/' + path)]);
+    assert.match(entry, /<html lang="ar" dir="rtl"/);
+    const main = /<main\b[^>]*>[\s\S]*?<\/main>/;
+    assert.equal(entry.match(main)[0], arabic.match(main)[0], path);
+    assert.ok(entry.includes(`data-action="language" href="./en/${path}" hreflang="en"`), path);
+    if (path !== 'cart/') assert.ok(entry.includes(`rel="canonical" href="${publishedSite}ar/${path}"`), path);
+    const baseHref = entry.match(/<base href="([^"]+)"/)[1];
+    for (const origin of [publishedSite, mirrorSite]) {
+      assert.equal(new URL(baseHref, origin + path).href, origin);
+    }
+  }));
+});
+
 test('localized home, catalogue and product content is crawlable without running scripts', async () => {
   const product = getProduct('business-cards');
   for (const lang of ['en', 'ar']) {
     const arabic = lang === 'ar';
-    const prefix = arabic ? 'ar/' : '';
+    const prefix = lang + '/';
     const [homepage, catalogue, item] = await Promise.all([
       documentMarkup(prefix),
       documentMarkup(`${prefix}catalogue/`),
@@ -169,7 +210,7 @@ test('localized home, catalogue and product content is crawlable without running
     assert.doesNotMatch(homepage + catalogue + item, /href="#\//);
     assert.ok(item.includes(`>${escapeHtml(arabic ? product.nameAr : product.name)}</h1>`));
     assert.ok(item.includes(`href="./${prefix}calculator/?product=${product.id}"`));
-    const alternate = `./${arabic ? '' : 'ar/'}product/${product.id}/`;
+    const alternate = `./${arabic ? 'en' : 'ar'}/product/${product.id}/`;
     assert.ok(item.includes(`data-action="language" href="${alternate}" hreflang="${arabic ? 'en' : 'ar'}"`));
     assert.ok(item.includes(`href="./${prefix}product/${product.id}/#main"`));
 
@@ -177,7 +218,7 @@ test('localized home, catalogue and product content is crawlable without running
     const website = homeSchema.find(node => node['@type'] === 'WebSite');
     const business = homeSchema.find(node => node['@type'] === 'LocalBusiness');
     assert.equal(website.url, publishedSite);
-    assert.deepEqual(website.inLanguage, ['en', 'ar']);
+    assert.deepEqual(website.inLanguage.toSorted(), ['ar', 'en']);
     assert.equal(website.publisher['@id'], business['@id']);
     assert.equal(business.name, arabic ? 'مطابع القريتين' : 'Al Qaryatin Press');
     assert.equal(website.name, business.name);
@@ -217,7 +258,7 @@ test('the bilingual image catalogue publishes a labelled thumbnail and full-size
 
   const sitemap = await readFile(new URL('sitemap.xml', site), 'utf8');
   for (const lang of ['en', 'ar']) {
-    const prefix = lang === 'ar' ? 'ar/' : '';
+    const prefix = lang + '/';
     const path = prefix + 'image-catalogue/';
     const doc = await documentMarkup(path);
     const landing = await documentMarkup(prefix);
@@ -237,7 +278,7 @@ test('the bilingual image catalogue publishes a labelled thumbnail and full-size
 });
 
 test('the bilingual video catalogue opens to an empty collection from the site navigation', async () => {
-  for (const [lang, prefix, alternate] of [['en', '', 'ar/'], ['ar', 'ar/', '']]) {
+  for (const [lang, prefix, alternate] of [['en', 'en/', 'ar/'], ['ar', 'ar/', 'en/']]) {
     const [homePage, doc] = await Promise.all([documentMarkup(prefix), documentMarkup(prefix + 'video-catalogue/')]);
     const href = `href="./${prefix}video-catalogue/"`;
     const t = copy[lang];
@@ -254,7 +295,8 @@ test('the bilingual video catalogue opens to an empty collection from the site n
 });
 
 test('each catalogue category has a linked bilingual landing page for its own products', async () => {
-  for (const [lang, prefix] of [['en', ''], ['ar', 'ar/']]) {
+  for (const lang of ['en', 'ar']) {
+    const prefix = lang + '/';
     const [homePage, catalogue] = await Promise.all([documentMarkup(prefix), documentMarkup(prefix + 'catalogue/')]);
     const categoryTitles = new Set();
     for (const category of categories) {
@@ -300,7 +342,7 @@ test('catalogue search finds products by the terminology used on their public pa
 
 test('the catalogue title has a search button that starts folded and opens for a shared query', async () => {
   for (const lang of ['en', 'ar']) {
-    const catalogue = await documentMarkup(lang === 'ar' ? 'ar/catalogue/' : 'catalogue/');
+    const catalogue = await documentMarkup(lang + '/catalogue/');
     assert.match(catalogue, /<div class="catalogue-title-row">\s*<h1 id="page-title"[^>]*>[^<]+<\/h1>\s*<button[^>]+data-action="toggle-search"\s+aria-expanded="false" aria-controls="catalogue-search-form"/);
     assert.match(catalogue, /id="catalogue-search-form" role="search" hidden>/);
     assert.ok(catalogue.includes('<span>' + copy[lang].searchToggle + '</span>'));
@@ -314,7 +356,8 @@ test('the catalogue title has a search button that starts folded and opens for a
 });
 
 test('the homepage offers a localized replay control and the paper chase clears both screen edges', async () => {
-  for (const [lang, prefix] of [['en', ''], ['ar', 'ar/']]) {
+  for (const lang of ['en', 'ar']) {
+    const prefix = lang + '/';
     const homepage = await documentMarkup(prefix);
     const catalogue = await documentMarkup(prefix + 'catalogue/');
     assert.match(homepage, /<canvas[^>]*data-paper-chase-canvas[^>]*aria-hidden="true" hidden><\/canvas>/);
@@ -445,9 +488,9 @@ test('both homepages ship five localized hero slides with an immediately visible
   }
 
   const attribute = (tag, name) => tag.match(new RegExp('\\s' + name + '="([^"]*)"'))?.[1];
-  for (const path of ['', 'ar/']) {
+  for (const path of ['en/', 'ar/']) {
     const markup = await documentMarkup(path);
-    const language = path ? /\p{Script=Arabic}/u : /\p{Script=Latin}/u;
+    const language = path === 'ar/' ? /\p{Script=Arabic}/u : /\p{Script=Latin}/u;
     assert.match(markup, /<[^>]+\sdata-hero-carousel(?=\s|>)/);
 
     const slides = [...markup.matchAll(/(<figure\b[^>]*\sdata-hero-slide(?=\s|>)[^>]*>)([\s\S]*?)<\/figure>/g)];
@@ -497,7 +540,7 @@ test('all sitemap routes publish readable social cards with the correct JPEG in 
       const sourceImage = getProduct(productId).image.split('/').pop().replace(/\.webp$/, '.jpg');
       assert.equal(localPath, 'media/share/' + sourceImage, canonical);
       productImages.add(localPath);
-    } else if (pathname === '/' || pathname === '/ar/') {
+    } else if (pathname === '/en/' || pathname === '/ar/') {
       assert.equal(localPath, 'media/share/hero-print.jpg');
     }
   }
@@ -509,15 +552,16 @@ test('search crawlers can discover the sitemap and receive non-indexable error d
   assert.match(robots, /^User-agent:\s*\*\s*$/im);
   assert.match(robots, /^Sitemap:\s*https:\/\/qaryatain\.com\/sitemap\.xml\s*$/im);
   assert.doesNotMatch(robots, /^Disallow:\s*\/\s*$/im);
-  for (const path of ['404.html', 'ar/404.html']) {
+  for (const [path, lang] of [['404.html', 'ar'], ['ar/404.html', 'ar'], ['en/404.html', 'en']]) {
     const page = await readFile(new URL(path, site), 'utf8');
+    assert.ok(page.includes(`<html lang="${lang}" dir="${lang === 'ar' ? 'rtl' : 'ltr'}"`));
     assert.match(page, /name="robots" content="noindex/);
     assert.doesNotMatch(page, /rel="canonical"/);
   }
 });
 
 test('published pages and order controls use only the selected language', async () => {
-  const paths = ['', 'catalogue/', 'image-catalogue/', 'video-catalogue/', 'calculator/', 'about/', 'cart/', ...categories.map(category => `catalogue/${category.id}/`), ...products.map(product => `product/${product.id}/`)];
+  const paths = [...indexablePaths, 'cart/'];
   const brochure = getProduct('brochures-and-flyers');
   const garmentPrinting = getProduct('dtf-garment-printing');
 
@@ -554,7 +598,7 @@ test('published pages and order controls use only the selected language', async 
   for (const lang of ['en', 'ar']) {
     const t = copy[lang];
     const arabic = lang === 'ar';
-    const prefix = arabic ? 'ar/' : '';
+    const prefix = lang + '/';
     await Promise.all(paths.map(async path => {
       const route = prefix + path;
       assertPageMarkup(await documentMarkup(route), lang, route || '/');

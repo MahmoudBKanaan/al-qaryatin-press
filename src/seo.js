@@ -1,6 +1,6 @@
 import { business, categories, getProduct, isAvailable, products, whatsappUrl } from './catalog.js';
 import { copy } from './copy.js';
-import { categoryFromPath, categoryPath, routePath } from './routes.js';
+import { categoryFromPath, categoryPath, DEFAULT_LANGUAGE, routePath } from './routes.js';
 import { SITE_URL } from './site-url.js';
 
 export { SITE_URL };
@@ -152,7 +152,8 @@ function productMetadata(product, path, lang) {
   const name = arabic ? product.nameAr : product.name;
   const description = arabic ? product.descriptionAr : product.description;
   const url = pageUrl(path, lang);
-  const itemId = pageUrl(path, 'en') + '#item';
+  // Both translations describe the same product under its original, language-neutral ID.
+  const itemId = new URL(path + '/#item', SITE_URL).href;
   const category = categories.find(category => category.id === product.category);
   const categoryName = arabic ? category.labelAr : category.label;
   const isService = product.category === 'services';
@@ -214,7 +215,7 @@ function contentSchema(path, lang, label, description, category) {
   return schema({ ...collection, breadcrumb: { '@id': breadcrumb['@id'] } }, breadcrumb);
 }
 
-export function pageMetadata(path = '', lang = 'en') {
+export function pageMetadata(path = '', lang = DEFAULT_LANGUAGE) {
   const arabic = lang === 'ar';
   if (path.startsWith('product/')) {
     const product = getProduct(path.slice('product/'.length));

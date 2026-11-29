@@ -137,7 +137,7 @@ export function productGrid(items, t, lang) {
     `<li class="product-grid-item">${productCard(product, t, lang)}</li>`).join('')}</ul>`;
 }
 
-export function categoryChip(id, title, current, lang = 'en', params) {
+export function categoryChip(id, title, current, lang, params) {
   return `<a class="filter-chip" data-category="${id}" href="${escapeHtml(categoryRoute(id, lang, params))}"${id === current ? ' aria-current="page"' : ''}>${icon(id === 'all' ? 'grid' : id, 'chip-leading')}${icon('check', 'chip-check')}${escapeHtml(title)}</a>`;
 }
 

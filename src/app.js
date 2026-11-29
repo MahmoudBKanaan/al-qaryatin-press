@@ -9,7 +9,7 @@ import { icon } from './icons.js';
 import { mountPaperChase } from './paper-chase.js';
 import { mountProductTape } from './product-tape.js';
 import { getPricePresets, getStandardOrder, normalizeDigits } from './quote.js';
-import { categoryFromPath, categoryPath, categoryRoute, isPage, route, routeFromURL, routePath } from './routes.js';
+import { DEFAULT_LANGUAGE, categoryFromPath, categoryPath, categoryRoute, isPage, route, routeFromURL, routePath } from './routes.js';
 import { renderHead } from './seo-head.js';
 import { videoCataloguePage } from './video-catalogue.js';
 import { about, footer, header, home, number, productDetail } from './views.js';
@@ -23,7 +23,7 @@ const siteBase = new URL(document.baseURI);
 document.querySelector('base').href = siteBase.href;
 const indexable = !document.documentElement.hasAttribute('data-site-private');
 history.scrollRestoration = 'manual';
-let language = 'en';
+let language = DEFAULT_LANGUAGE;
 let metadataKey;
 
 let currentPage = null;
@@ -56,13 +56,14 @@ function emptyQuote(productId) {
 
 function readRoute() {
   const current = routeFromURL(new URL(location.href), siteBase) ??
-    { path: 'not-found', lang: 'en', params: new URLSearchParams() };
+    { path: 'not-found', lang: DEFAULT_LANGUAGE, params: new URLSearchParams() };
   const legacyHash = location.hash.startsWith('#/');
   if (legacyHash) {
     const [legacyPath, query = ''] = location.hash.slice(2).split('?');
-    if (!current.path && current.lang === 'en') {
+    if (location.pathname === siteBase.pathname || location.pathname === siteBase.pathname + 'index.html') {
       try {
-        if (localStorage.getItem('qaryatin-language') === 'ar') current.lang = 'ar';
+        const savedLanguage = localStorage.getItem('qaryatin-language');
+        if (savedLanguage === 'en' || savedLanguage === 'ar') current.lang = savedLanguage;
       } catch { /* Local storage may be unavailable. */ }
     }
     current.path = isPage(legacyPath) ? legacyPath : 'not-found';

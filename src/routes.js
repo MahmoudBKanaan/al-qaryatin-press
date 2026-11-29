@@ -1,18 +1,19 @@
 import { categories } from './catalog.js';
 
-export function routePath(path = '', lang = 'en') {
-  return (lang === 'ar' ? 'ar/' : '') + (path ? path + '/' : '');
+export const DEFAULT_LANGUAGE = 'ar';
+
+export function routePath(path = '', lang = DEFAULT_LANGUAGE) {
+  return lang + '/' + (path ? path + '/' : '');
 }
 
-export function route(path = '', params, lang = 'en') {
+export function route(path = '', params, lang = DEFAULT_LANGUAGE) {
   return './' + routePath(path, lang) + (params?.size ? '?' + params : '');
 }
 
 export function routeFromURL(url, base) {
   if (url.origin !== base.origin || !url.pathname.startsWith(base.pathname)) return null;
   const parts = url.pathname.slice(base.pathname.length).split('/').filter(Boolean);
-  const lang = parts[0] === 'ar' ? 'ar' : 'en';
-  if (lang === 'ar') parts.shift();
+  const lang = parts[0] === 'en' || parts[0] === 'ar' ? parts.shift() : DEFAULT_LANGUAGE;
   if (parts.at(-1) === 'index.html') parts.pop();
   return { path: parts.join('/'), lang, params: url.searchParams };
 }
