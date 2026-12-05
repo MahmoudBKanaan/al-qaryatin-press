@@ -40,9 +40,10 @@ export const cartCopy = {
 };
 
 function itemEstimate(result, t, lang) {
+  const issues = lang === 'ar' ? result.issuesAr : result.issues;
   const estimate = Number.isFinite(result.subtotal)
     ? `<p class="cart-line-price"><span>${t.subtotal}</span><strong><bdi>${money(result.subtotal, lang)}</bdi></strong></p>`
-    : `<p class="cart-review">${icon('info')}${t.review}</p>`;
+    : `<p class="cart-review">${icon('info')}${t.review}</p><ul class="m3-list estimate-issues" role="list">${issues.map(issue => `<li>${escapeHtml(issue)}</li>`).join('')}</ul>`;
   const multiplier = result.quantityMultiplier > 1
     ? `<p class="cart-line-price"><span>${t.smallOrderMultiplier} <bdi dir="ltr">${priceMultiplier(result.quantityMultiplier, lang)}</bdi></span></p>`
     : '';

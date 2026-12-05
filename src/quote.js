@@ -1,10 +1,14 @@
 import { getSmallOrderTier, isAvailable, isOptionAvailable } from './catalog.js';
-import { pricePresets } from './price-presets.js';
+import { getMeasuredAmounts, pricePresets } from './price-presets.js';
 
 const messages = {
   product: ['Choose a product from the catalogue.', 'اختر منتجًا من القائمة.'],
   unavailable: ['This product is currently unavailable.', 'هذا المنتج غير متاح حاليًا.'],
   preset: ['Choose a size or specification.', 'اختر مقاسًا أو مواصفة.'],
+  dimensions: ['Enter each dimension in centimetres using a positive number with up to two decimal places.', 'أدخل كل بُعد بالسنتيمتر باستخدام عدد موجب وبحد أقصى منزلتين عشريتين.'],
+  pageCount: ['Enter a positive whole number of pages per copy.', 'أدخل عددًا صحيحًا موجبًا لعدد الصفحات لكل نسخة.'],
+  foldCount: ['Enter a positive whole number of folds per piece.', 'أدخل عددًا صحيحًا موجبًا لعدد الطيات لكل قطعة.'],
+  priceReview: ['The press will confirm an estimate for these dimensions and quantity.', 'ستؤكد المطبعة تقدير السعر لهذه الأبعاد والكمية.'],
   quantity: ['Enter a positive whole-number quantity.', 'أدخل كمية صحيحة أكبر من صفر.'],
   aboveMaximum: ['Reduce the quantity to the catalogue maximum.', 'خفّض الكمية إلى الحد الأقصى المدوّن في الكتالوج.'],
   belowMinimum: ['Ask the press to confirm whether this quantity can be supplied and at what price.', 'تواصل مع المطبعة لتأكيد إمكانية تنفيذ هذه الكمية وسعرها.'],
@@ -39,22 +43,79 @@ function numericInput(value) {
 
 function subtotalInRiyals(unitPrice, quantity, multiplier = 1) {
   const total = unitPrice * quantity * multiplier;
-  return Math.round((total + Number.EPSILON * total) * 100) / 100;
+  const cents = Math.round((total + Number.EPSILON * total) * 100);
+  return Number.isSafeInteger(cents) ? cents / 100 : null;
 }
 
 export function getPricePresets(product) {
   return isAvailable(product) ? pricePresets[product.row] ?? [] : [];
 }
 
+const sizeFields = {
+  area: ['width', 'height'],
+  fixedArea: ['width', 'height'],
+  pad: ['width', 'height'],
+  box: ['width', 'height', 'depth'],
+  acrylic: ['width', 'height', 'depth'],
+  folds: ['width', 'height', 'folds'],
+  pages: ['width', 'height', 'pages'],
+};
+
+export function getCustomSizeFields(product) {
+  return isAvailable(product) ? sizeFields[product.measurePricing?.kind] ?? [] : [];
+}
+
+export function parseCustomSizeValue(field, raw) {
+  if (typeof raw !== 'string' && typeof raw !== 'number') return null;
+  const value = normalizeDigits(String(raw).trim()).replace(/[٫,]/g, '.');
+  const isCount = field === 'pages' || field === 'folds';
+  const pattern = isCount ? /^\d+$/ : /^(?:\d+(?:\.\d{0,2}0*)?|\.\d{1,2}0*)$/;
+  if (!pattern.test(value)) return null;
+  const number = Number(value);
+  const scaled = isCount ? number : Math.round(number * 100);
+  return number > 0 && Number.isSafeInteger(scaled) ? number : null;
+}
+
+export function getCustomSizePreset(product, customSize) {
+  const fields = getCustomSizeFields(product);
+  if (!fields.length || !customSize || typeof customSize !== 'object') return null;
+  const dimensions = {};
+  for (const field of fields) {
+    const value = parseCustomSizeValue(field, customSize[field]);
+    if (value === null) return null;
+    dimensions[field] = value;
+  }
+  const amounts = getMeasuredAmounts(product.measurePricing, dimensions);
+  if (!Number.isFinite(amounts.unitPrice) || amounts.unitPrice <= 0 ||
+      !Number.isFinite(amounts.areaCm2) || (dimensions.depth && !Number.isFinite(amounts.volumeCm3))) return null;
+
+  const sides = [dimensions.width, dimensions.height];
+  if (dimensions.depth) sides.push(dimensions.depth);
+  const size = sides.join(' × ');
+  let suffix = '';
+  let suffixAr = '';
+  if (dimensions.pages) {
+    suffix = ` · ${dimensions.pages} ${dimensions.pages === 1 ? 'page' : 'pages'}`;
+    suffixAr = ` · عدد الصفحات ${dimensions.pages}`;
+  } else if (dimensions.folds) {
+    suffix = ` · ${dimensions.folds} ${dimensions.folds === 1 ? 'fold' : 'folds'}`;
+    suffixAr = ` · عدد الطيات ${dimensions.folds}`;
+  }
+  return { ...amounts, dimensions, size: size + ' cm' + suffix, sizeAr: size + ' سم' + suffixAr };
+}
+
 export function isStandardPreset(product, preset) {
-  return Boolean(preset) && (!Number.isFinite(product?.maximumStandardAreaCm2) ||
-    !Number.isFinite(preset.areaCm2) || preset.areaCm2 <= product.maximumStandardAreaCm2);
+  const limit = product?.maximumStandardAreaCm2;
+  return Boolean(preset) && (!Number.isFinite(limit) || !Number.isFinite(preset.areaCm2) ||
+    preset.areaCm2 <= limit + Number.EPSILON * limit);
 }
 
 function getMinimumQuantityForMeasure(minimum, perItem) {
   if (!Number.isFinite(minimum) || minimum <= 0) return 1;
   if (!Number.isFinite(perItem) || perItem <= 0) return Infinity;
-  return Math.ceil(minimum / perItem);
+  const required = minimum / perItem;
+  // A decimal dimension may put a whole-number boundary one floating-point step high.
+  return Math.max(1, Math.ceil(required - Number.EPSILON * required));
 }
 
 export function getAreaMinimumQuantity(product, preset) {
@@ -117,13 +178,15 @@ function optionIssue(option) {
 export function calculateQuote(product, {
   quantity,
   preset,
+  customSize,
   options = [],
   customRequirements = false,
 } = {}) {
   const presets = getPricePresets(product);
   const distinctIds = [...new Set(options)];
   const sizeSelections = presets.filter(item => item.optionId && distinctIds.includes(item.optionId));
-  const selected = preset === undefined
+  const isCustom = customSize != null;
+  const selected = isCustom ? getCustomSizePreset(product, customSize) : preset === undefined
     ? sizeSelections[0] ?? presets[getStandardOrder(product)?.presetIndex ?? 0]
     : Number.isInteger(preset) ? presets[preset] : undefined;
   const standardMinimum = selected ? getStandardMinimumQuantity(product, selected) : product?.minimum;
@@ -149,7 +212,13 @@ export function calculateQuote(product, {
 
   if (!product) return result('invalid', ['product']);
   if (!isAvailable(product)) return result('unavailable', ['unavailable']);
-  if (!selected) return result('invalid', ['preset']);
+  if (!selected) {
+    const fields = getCustomSizeFields(product);
+    if (!isCustom || !fields.length) return result('invalid', ['preset']);
+    const field = fields.find(key => parseCustomSizeValue(key, customSize[key]) === null);
+    const issue = field === 'pages' ? 'pageCount' : field === 'folds' ? 'foldCount' : 'dimensions';
+    return result('invalid', [issue]);
+  }
   if (!Number.isSafeInteger(count) || count < 1) return result('invalid', ['quantity']);
   if (count > product.maximum) return result('invalid', ['aboveMaximum']);
   if (sizeSelections.length > 1 || (sizeSelections[0] && sizeSelections[0] !== selected)) {
@@ -188,11 +257,15 @@ export function calculateQuote(product, {
 
   const pricedOptions = selectedOptions.filter(option => Number.isFinite(option.multiplier));
   if (pricedOptions.length > 1) issueKeys.push('combinedOptions');
-  if (quantityMultiplier !== null) baseSubtotal = subtotalInRiyals(selected.unitPrice, count, quantityMultiplier);
+  if (quantityMultiplier !== null) {
+    baseSubtotal = subtotalInRiyals(selected.unitPrice, count, quantityMultiplier);
+    if (baseSubtotal === null) issueKeys.push('priceReview');
+  }
   if (issueKeys.length) return result('review', issueKeys);
 
   multiplier = pricedOptions[0]?.multiplier ?? 1;
-  return result('estimate', [], subtotalInRiyals(selected.unitPrice, count, quantityMultiplier * multiplier));
+  const subtotal = subtotalInRiyals(selected.unitPrice, count, quantityMultiplier * multiplier);
+  return subtotal === null ? result('review', ['priceReview']) : result('estimate', [], subtotal);
 }
 
 export function formatSAR(value, locale = 'en-SA') {

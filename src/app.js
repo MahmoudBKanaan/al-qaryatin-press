@@ -8,7 +8,7 @@ import { mountHeroCarousel } from './hero-carousel.js';
 import { icon } from './icons.js';
 import { mountPaperChase } from './paper-chase.js';
 import { mountProductTape } from './product-tape.js';
-import { getPricePresets, getStandardOrder, normalizeDigits } from './quote.js';
+import { getPricePresets, getStandardOrder, normalizeDigits, parseCustomSizeValue } from './quote.js';
 import { DEFAULT_LANGUAGE, categoryFromPath, categoryPath, categoryRoute, isPage, route, routeFromURL, routePath } from './routes.js';
 import { renderHead } from './seo-head.js';
 import { videoCataloguePage } from './video-catalogue.js';
@@ -292,6 +292,36 @@ function updateSummary() {
   summary.innerHTML = quoteSummary(getProduct(quote.productId), quote, copy[language], language);
 }
 
+function updateSizeEstimate() {
+  const product = getProduct(quote.productId);
+  app.querySelector('#qty-note').innerHTML = quoteQuantityNote(product, quote.preset, copy[language], language, quote.customSize);
+  updateSummary();
+}
+
+function selectQuoteSize(value) {
+  const panel = app.querySelector('#quote-custom-size');
+  if (value === 'custom' && panel) {
+    quote.customSize = Object.fromEntries(Array.from(panel.querySelectorAll('[data-size-field]'), input => [input.dataset.sizeField, input.value]));
+    panel.hidden = false;
+    panel.disabled = false;
+  } else {
+    const index = Number(value);
+    const preset = getPricePresets(getProduct(quote.productId))[index];
+    if (!preset) return;
+    quote.preset = index;
+    quote.customSize = null;
+    if (panel) {
+      panel.disabled = true;
+      panel.hidden = true;
+      panel.querySelectorAll('[data-size-field]').forEach(input => {
+        input.value = preset.dimensions?.[input.dataset.sizeField] ?? '';
+        input.removeAttribute('aria-invalid');
+      });
+    }
+  }
+  updateSizeEstimate();
+}
+
 function saveCart(updated) {
   cart = updated;
   persistCart(undefined, cart);
@@ -322,11 +352,12 @@ function invalidCartField() {
   return app.querySelector('input[name="cart-quantity"][aria-invalid="true"]');
 }
 
-function normalizeQuantityInput(field) {
-  const quantity = normalizeDigits(field.value);
-  if (quantity === field.value) return;
+function normalizeNumberInput(field) {
+  let value = normalizeDigits(field.value);
+  if (field.hasAttribute('data-size-field')) value = value.replace(/[٫,]/g, '.');
+  if (value === field.value) return;
   const { selectionStart, selectionEnd, selectionDirection } = field;
-  field.value = quantity;
+  field.value = value;
   field.setSelectionRange(selectionStart, selectionEnd, selectionDirection);
 }
 
@@ -508,9 +539,15 @@ app.addEventListener('input', event => {
     catalogue.query = field.value;
     updateCatalogue();
   }
-  if (field.name === 'quantity' || field.name === 'cart-quantity') {
+  if (field.name === 'quantity' || field.name === 'cart-quantity' || field.hasAttribute('data-size-field')) {
     if (event.isComposing) return;
-    normalizeQuantityInput(field);
+    normalizeNumberInput(field);
+  }
+  if (field.hasAttribute('data-size-field') && quote.customSize) {
+    const key = field.dataset.sizeField;
+    quote.customSize[key] = field.value;
+    field.setAttribute('aria-invalid', String(parseCustomSizeValue(key, field.value) === null));
+    updateSizeEstimate();
   }
   if (field.name === 'quantity') {
     quote.quantity = field.value;
@@ -533,12 +570,7 @@ app.addEventListener('change', event => {
     document.querySelector('#quote-product')?.focus({ preventScroll: true });
   }
   if (field.name === 'preset' && field.checked) {
-    const index = Number(field.value);
-    const product = getProduct(quote.productId);
-    if (!getPricePresets(product)[index]) return;
-    quote.preset = index;
-    app.querySelector('#qty-note').innerHTML = quoteQuantityNote(product, index, copy[language], language);
-    updateSummary();
+    selectQuoteSize(field.value);
   }
   if (field.name === 'option' || field.name?.startsWith('group-')) {
     quote.options = Array.from(document.querySelectorAll('#quote-form input[name="option"]:checked, #quote-form select[name^="group-"]')).map(item => item.value).filter(Boolean);

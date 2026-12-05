@@ -1,7 +1,7 @@
 import { categories, isAvailable, products } from './catalog.js';
-import { calculateQuote, getPricePresets } from './quote.js';
+import { calculateQuote, getCustomSizeFields, getCustomSizePreset, getPricePresets, parseCustomSizeValue } from './quote.js';
 import { icon } from './icons.js';
-import { availableOptions, escapeHtml, formatNumericText, label, localeId, money, number, pageHeading, priceMultiplier, productRoute, quantityPricingDetails } from './views.js';
+import { availableOptions, escapeHtml, formatNumericText, label, localeId, measurementLimits, money, number, pageHeading, priceMultiplier, productRoute, quantityPricingDetails } from './views.js';
 
 export function calculatorPage(state, t, lang) {
   const eligible = products.filter(isAvailable);
@@ -27,20 +27,46 @@ export function calculatorPage(state, t, lang) {
     </div>`;
 }
 
-export function quoteQuantityNote(product, presetIndex, t, lang) {
-  const preset = getPricePresets(product)[presetIndex];
+export function quoteQuantityNote(product, presetIndex, t, lang, customSize) {
+  const preset = customSize ? getCustomSizePreset(product, customSize) : getPricePresets(product)[presetIndex];
+  if (customSize && !preset) return t.completeDimensions;
   const { minimum, range, smallOrder } = quantityPricingDetails(product, t, lang, preset);
   if (!range) return t.unpricedNote;
   return [`${t.range} — ${range}`, smallOrder, minimum > 1 ? t.qtyHint : ''].filter(Boolean).join('. ');
 }
 
+function customDimensions(product, state, preset, fields, t, lang) {
+  if (!fields.length) return '';
+  const { kind } = product.measurePricing;
+  const values = state.customSize ?? preset?.dimensions ?? {};
+  const labels = {
+    width: kind === 'box' ? t.lengthCm : t.widthCm,
+    height: kind === 'box' ? t.widthCm : t.heightCm,
+    depth: kind === 'acrylic' ? t.thicknessCm : t.heightCm,
+    pages: t.pageCount, folds: t.foldCount,
+  };
+  const help = product.id === 'paper-table-stand' ? t.flatDimensions : { folds: t.foldedDimensions, pad: t.padDimensions }[kind];
+  const limits = measurementLimits(product, lang);
+  return `<fieldset class="custom-dimensions" id="quote-custom-size"${state.customSize ? '' : ' hidden disabled'}>
+    <legend class="sr-only">${t.customSize}</legend>
+    ${help ? `<p class="custom-size-note">${help}</p>` : ''}
+    <div class="custom-size-inputs">${fields.map(key => {
+      const raw = values[key] ?? '';
+      const invalid = state.customSize && raw !== '' && parseCustomSizeValue(key, raw) === null;
+      return `<label class="field"><span>${labels[key]}</span><input type="text" name="custom-${key}" data-size-field="${key}" inputmode="${key === 'pages' || key === 'folds' ? 'numeric' : 'decimal'}" dir="ltr" required value="${escapeHtml(raw)}"${invalid ? ' aria-invalid="true"' : ''}></label>`;
+    }).join('')}</div>
+    ${limits.length ? `<dl class="custom-size-limits">${limits.map(({ label, value }) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`).join('')}</dl>` : ''}
+  </fieldset>`;
+}
+
 function orderFields(product, state, t, lang) {
   const presets = getPricePresets(product);
-  const selectedSize = presets[state.preset]?.size;
+  const selectedPreset = presets[state.preset];
+  const fields = getCustomSizeFields(product);
   const sizes = presets.map((preset, index) => {
     if (presets.findIndex(item => item.size === preset.size) !== index) return '';
     return `<li class="m3-list-item"><label class="preset-choice">
-      <input type="radio" name="preset" value="${index}" ${selectedSize === preset.size ? 'checked' : ''}>
+      <input type="radio" name="preset" value="${index}" ${!state.customSize && selectedPreset?.size === preset.size ? 'checked' : ''}>
       <strong class="preset-description">${formatNumericText(label(preset, 'size', lang))}</strong>
     </label></li>`;
   }).join('');
@@ -61,9 +87,12 @@ function orderFields(product, state, t, lang) {
   return `<fieldset class="preset-field" aria-describedby="preset-note">
       <legend>${t.preset}</legend>
       <p class="preset-note" id="preset-note">${t.presetHint}</p>
-      <ul class="preset-options m3-list" role="list">${sizes}</ul>
+      <ul class="preset-options m3-list" role="list">${sizes}
+        ${fields.length ? `<li class="m3-list-item"><label class="preset-choice"><input type="radio" name="preset" value="custom" aria-controls="quote-custom-size"${state.customSize ? ' checked' : ''}><strong class="preset-description">${t.enterCustomSize}</strong></label></li>` : ''}
+      </ul>
+      ${customDimensions(product, state, selectedPreset, fields, t, lang)}
     </fieldset>
-    <label class="field"><span>${t.quantity}</span><input id="quote-quantity" name="quantity" inputmode="numeric" value="${escapeHtml(state.quantity)}" aria-describedby="qty-note"><small id="qty-note">${quoteQuantityNote(product, state.preset, t, lang)}</small></label>
+    <label class="field"><span>${t.quantity}</span><input id="quote-quantity" name="quantity" inputmode="numeric" value="${escapeHtml(state.quantity)}" aria-describedby="qty-note"><small id="qty-note">${quoteQuantityNote(product, state.preset, t, lang, state.customSize)}</small></label>
     ${options.length ? `<fieldset class="field-block"><legend>${t.finishes}</legend>
       ${optionGroups.size ? `<ul class="m3-list option-groups" role="list">${[...optionGroups].map(([group, items]) => `<li class="m3-list-item"><label class="field"><span>${groupLabel(group)}</span><select name="group-${group}"><option value="">${t.noOptions}</option>
         ${items.map(option => `<option value="${option.id}" ${isSelected(option) ? 'selected' : ''}>${optionText(option)}</option>`).join('')}</select></label></li>`).join('')}</ul>` : ''}

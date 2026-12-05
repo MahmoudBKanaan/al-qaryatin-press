@@ -1,8 +1,7 @@
 import { products } from './catalog-data.js';
 export { products };
 
-// Product specifications and rates from Al Qaryatin Press Knowledge Base EN v1.0, chapter 13.
-// Keep source rows separate even where their catalogue codes match.
+// Store details from the Al Qaryatin Press knowledge base.
 export const business = {
   "name": "Al Qaryatin Press",
   "nameAr": "مطابع القريتين",

@@ -1,5 +1,5 @@
 import { business, categories, featuredProducts, getSmallOrderTier, isOptionAvailable, whatsappUrl } from './catalog.js';
-import { formatSAR, getMeasurementMinimumQuantity, getPricePresets, getPriceRange, getStandardOrder, getUnitPriceRange, isStandardPreset } from './quote.js';
+import { calculateQuote, formatSAR, getMeasurementMinimumQuantity, getPricePresets, getPriceRange, getStandardOrder, getUnitPriceRange, isStandardPreset } from './quote.js';
 import { icon } from './icons.js';
 import { categoryRoute, productRoute, quoteRoute, route } from './routes.js';
 
@@ -31,6 +31,15 @@ export const number = (value, lang) => new Intl.NumberFormat(localeId(lang)).for
 export const money = (value, lang) => formatSAR(value, localeId(lang));
 export const priceMultiplier = (value, lang) => `${number(value, lang)}×`;
 
+export function measurementLimits(product, lang) {
+  const ar = lang === 'ar';
+  return [
+    [product.maximumStandardAreaCm2, ar ? 'أقصى مساحة قياسية للقطعة' : 'Maximum standard area per piece', ar ? 'سم²' : 'cm²'],
+    [product.minimumOrderAreaCm2, ar ? 'الحد الأدنى لمساحة الطلب الإجمالية' : 'Minimum total order area', ar ? 'سم²' : 'cm²'],
+    [product.minimumOrderVolumeCm3, ar ? 'الحد الأدنى لحجم الطلب الإجمالي' : 'Minimum total order volume', ar ? 'سم³' : 'cm³'],
+  ].filter(([amount]) => amount > 0).map(([amount, label, unit]) => ({ label, value: number(amount, lang) + ' ' + unit }));
+}
+
 function quantityRange(minimum, maximum, t, lang) {
   const range = minimum === maximum ? number(minimum, lang) : `${number(minimum, lang)}–${number(maximum, lang)}`;
   return `<bdi dir="ltr">${range}</bdi> ${quantityUnit(maximum, t, lang)}`;
@@ -42,8 +51,13 @@ export function quantityPricingDetails(product, t, lang, preset) {
   const minimums = presets.filter(item => isStandardPreset(product, item))
     .map(item => Math.max(tier?.minimum ?? product.minimum, getMeasurementMinimumQuantity(product, item)))
     .filter(minimum => minimum <= product.maximum);
-  const minimum = Math.min(...minimums);
-  const range = minimums.length ? quantityRange(minimum, product.maximum, t, lang) : '';
+  // A custom-sized piece can satisfy the order minimum at a different quantity from any example.
+  const minimumByArea = product.minimumOrderAreaCm2 && product.maximumStandardAreaCm2
+    ? Math.ceil(product.minimumOrderAreaCm2 / product.maximumStandardAreaCm2) : 1;
+  const minimum = !preset && product.measurePricing
+    ? Math.max(tier?.minimum ?? product.minimum, minimumByArea)
+    : Math.min(...minimums);
+  const range = minimum <= product.maximum ? quantityRange(minimum, product.maximum, t, lang) : '';
   const smallOrder = tier && minimum < product.minimum ? t.smallOrderRule
     .replace('{range}', quantityRange(minimum, product.minimum - 1, t, lang))
     .replace('{multiplier}', `<bdi dir="ltr">${priceMultiplier(tier.multiplier, lang)}</bdi>`) : '';
@@ -238,9 +252,11 @@ export function productDetail(product, t, lang, related) {
   const range = getPriceRange(product);
   const standardOrder = getStandardOrder(product);
   const quantityPricing = quantityPricingDetails(product, t, lang);
-  const sizeExamples = range && (range.small.size === range.large.size
-    ? [[t.preset, range.small]]
-    : [[t.smallSize, range.small], [t.largeSize, range.large]]);
+  const examples = new Map();
+  for (const [index, preset] of getPricePresets(product).entries()) {
+    const result = calculateQuote(product, { preset: index });
+    if (result.status === 'estimate') examples.set(label(preset, 'size', lang), result);
+  }
   const catalogueBack = categoryRoute(product.category, lang);
   const requirements = [label(product, 'requirements', lang), ...label(product, 'intake', lang)].filter(Boolean);
   return `<div class="wrap product-page">
@@ -262,15 +278,15 @@ export function productDetail(product, t, lang, related) {
           <p class="price-caption">${t.priceRange}</p>
           <bdi class="product-price" dir="${lang === 'ar' ? 'rtl' : 'ltr'}">${priceRange(range, lang)}</bdi>
           <p class="range-note">${quantityPricing.variesBySize ? t.quantityVariesBySize + ' ' : ''}${t.rangeNote}</p>
-          <dl class="order-examples m3-list">${sizeExamples.map(([title, size]) =>
-            `<div class="m3-list-item"><dt>${title}</dt><dd>${formatNumericText(label(size, 'size', lang))}</dd></div>`).join('')}</dl>
+          <dl class="order-examples m3-list">${Array.from(examples, ([size, result]) =>
+            `<div class="m3-list-item"><dt>${formatNumericText(size)}</dt><dd>${quantityRange(result.quantity, result.quantity, t, lang)} · <bdi>${money(result.subtotal, lang)}</bdi></dd></div>`).join('')}</dl>
         </div>` : `<p class="range-note">${t.review}</p>`}
         <dl class="product-stats m3-list">
-          ${standardOrder ? `<div class="m3-list-item"><dt>${icon('layers', 'm3-list-leading')}${t.min}</dt><dd>${quantityRange(standardOrder.quantity, standardOrder.quantity, t, lang)}</dd></div>` : ''}
+          ${standardOrder ? `<div class="m3-list-item"><dt>${icon('layers', 'm3-list-leading')}${t.min}</dt><dd>${quantityRange(product.minimum, product.minimum, t, lang)}</dd></div>` : ''}
           <div class="m3-list-item"><dt>${icon('clock', 'm3-list-leading')}${t.lead}</dt><dd>${escapeHtml(label(product, 'turnaround', lang).replace(/^(Approximately |حوالي )/, ''))}</dd></div>
         </dl>
         <div class="product-order-actions">
-          ${standardOrder ? `<button type="button" class="button button-primary" data-action="add-product-to-cart" data-product-id="${product.id}">${icon('cart')}${t.addMinimumOrder}</button>` : ''}
+          ${standardOrder ? `<button type="button" class="button button-primary" data-action="add-product-to-cart" data-product-id="${product.id}">${icon('cart')}<span>${t.addOrderQuantity.replace('{quantity}', quantityRange(standardOrder.quantity, standardOrder.quantity, t, lang))}</span></button>` : ''}
           <a class="button button-tonal" href="${quoteRoute(product.id, lang)}">${icon('calculator')}${t.estimate}</a>
         </div>
       </section>
@@ -280,6 +296,7 @@ export function productDetail(product, t, lang, related) {
         <dl class="specification-list m3-list">
           <div class="m3-list-item"><dt>${icon('layers', 'm3-list-leading')}${t.material}</dt><dd>${escapeHtml(label(product, 'material', lang))}</dd></div>
           <div class="m3-list-item"><dt>${icon('print', 'm3-list-leading')}${t.specification}</dt><dd>${escapeHtml(label(product, 'specifications', lang))}</dd></div>
+          ${measurementLimits(product, lang).map(limit => `<div class="m3-list-item"><dt>${icon('ruler', 'm3-list-leading')}${limit.label}</dt><dd>${limit.value}</dd></div>`).join('')}
           ${quantityPricing.range ? `<div class="m3-list-item"><dt>${icon('packaging', 'm3-list-leading')}${t.range}</dt><dd>${quantityPricing.range}</dd></div>` : ''}
           ${quantityPricing.smallOrder ? `<div class="m3-list-item"><dt>${icon('receipt', 'm3-list-leading')}${t.smallOrderPricing}</dt><dd>${quantityPricing.smallOrder}</dd></div>` : ''}
         </dl>

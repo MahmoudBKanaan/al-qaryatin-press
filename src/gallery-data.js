@@ -4,7 +4,7 @@ export const galleryCategories = [
   { id: "signage", en: "Signs & displays", ar: "اللوحات ووسائل العرض" },
   { id: "gifts", en: "Gifts & awards", ar: "الهدايا والدروع" },
   { id: "events", en: "Events & hospitality", ar: "المناسبات والضيافة" },
-  { id: "catalogue", en: "Catalogue pages", ar: "صفحات الكتالوج" },
+  { id: "catalogue", en: "Printed catalogue archive", ar: "أرشيف الكتالوج المطبوع" },
 ];
 
 export const galleryImages = [

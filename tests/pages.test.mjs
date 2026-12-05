@@ -108,7 +108,7 @@ test('published source and navigation use a single public catalogue', async () =
   const filenames = ['index.html', 'styles.css', ...(await readdir(new URL('src/', site))).map(name => 'src/' + name)];
   for (const filename of filenames) {
     const source = await readFile(new URL(filename, site), 'utf8');
-    assert.doesNotMatch(source, /agency|agencies|الوكالات|قناة البيع|data-channel|m[²³]|م[²³]|square metr|cubic metr|متر مربع|متر مكعب|catalogue pricing basis/i, filename);
+    assert.doesNotMatch(source, /agency|agencies|الوكالات|قناة البيع|data-channel|(?<!\p{L})(?:m[²³]|م[²³]|متر مربع|متر مكعب)|square metr|cubic metr|catalogue pricing basis/iu, filename);
   }
   assert.equal(productRoute('business-cards'), './ar/product/business-cards/');
   assert.equal(quoteRoute('business-cards'), './ar/calculator/?product=business-cards');
@@ -732,12 +732,12 @@ test('published detail prices use each size’s standard minimum quantity', () =
 
 test('catalogue small-order tiers apply at their exact quantity boundaries', () => {
   const tiers = new Map([
-    [2, [20, 4, 100]], [6, [20, 4, 100]], [7, [20, 4, 100]], [8, [20, 4, 100]],
+    [2, [20, 4, 100]], [6, [100, 2, 1000]], [7, [100, 2, 1000]], [8, [20, 4, 100]],
     [12, [1, 2, 10]], [13, [1, 2, 10]], [14, [2, 2, 10]],
     [22, [100, 4, 500]], [23, [100, 4, 500]], [24, [1, 1.5, 10]], [25, [1, 1.5, 10]],
     [26, [1, 1.2, 10]], [27, [1, 1.2, 10]], [43, [20, 3, 100]],
     [47, [100, 2, 1000]], [48, [100, 2, 1000]], [50, [1, 2, 20]],
-    [57, [5, 1.5, 10]], [58, [1, 1.5, 10]], [72, [100, 2, 1000]], [73, [20, 3, 100]],
+    [54, [100, 2, 1000]], [57, [5, 1.5, 10]], [58, [1, 1.5, 10]], [72, [100, 2, 1000]], [73, [20, 3, 100]],
   ]);
   assert.deepEqual(products.filter(product => getSmallOrderTier(product)).map(product => product.row), [...tiers.keys()]);
 
@@ -816,8 +816,8 @@ test('small-order pricing accepts localized quantities and combines separate fin
 
 test('volume-based specifications use the workbook conversion for every size', () => {
   const productRates = [
-    ['paper-boxes', [2.5, 5.4, 14.08], [2500, 5400, 14080]],
-    ['paper-bags', [0.9504, 2.16, 4.1472], [950.4, 2160, 4147.2]],
+    ['paper-boxes', [0.65, 1.404, 3.6608], [650, 1404, 3660.8]],
+    ['paper-bags', [3.168, 7.2, 13.824], [3168, 7200, 13824]],
     ['acrylic-desk-nameplate', [4.5, 16, 36], [202.5, 208, 216]],
     ['custom-acrylic-award', [15, 40, 75], [15, 40, 75]],
   ];
@@ -936,7 +936,8 @@ test('the bilingual calculator and detail pages show measurement-adjusted piece 
     const detail = productDetail(product, t, lang, []);
     assert.match(calculator, /id="quote-quantity"[^>]*\bvalue="17"/);
     assert.match(calculator, /id="qty-note">[^<]+<bdi dir="ltr">17–100,000<\/bdi>/);
-    assert.ok(detail.includes(t.range + '</dt><dd><bdi dir="ltr">17–100,000</bdi>'));
+    assert.ok(detail.includes(t.range + '</dt><dd><bdi dir="ltr">1–100,000</bdi>'));
+    assert.ok(detail.includes(lang === 'ar' ? '10,000 سم²' : '10,000 cm²'));
 
     const canvas = calculatorPage({ ...state, productId: 'stretched-canvas-wall-art', preset: 1, quantity: 1 }, t, lang);
     assert.match(canvas, /id="quote-quantity"[^>]*\bvalue="1"/);
@@ -947,7 +948,9 @@ test('the bilingual calculator and detail pages show measurement-adjusted piece 
     assert.match(nameplateCalculator, /id="quote-quantity"[^>]*\bvalue="12"/);
     assert.match(nameplateCalculator, /id="qty-note">[^<]+<bdi dir="ltr">13–100,000<\/bdi>/);
     assert.ok(nameplateCalculator.includes(t.review));
-    assert.ok(productDetail(nameplate, t, lang, []).includes(t.range + '</dt><dd><bdi dir="ltr">6–100,000</bdi>'));
+    const nameplateDetail = productDetail(nameplate, t, lang, []);
+    assert.ok(nameplateDetail.includes(t.range + '</dt><dd><bdi dir="ltr">1–100,000</bdi>'));
+    assert.ok(nameplateDetail.includes(lang === 'ar' ? '1,000 سم³' : '1,000 cm³'));
   }
 });
 
@@ -986,9 +989,9 @@ test('the calculator rounds the order total and keeps custom quotes separate', (
   assert.equal(rollUp.quantityMultiplier, 1);
   assert.equal(rollUp.subtotal, 182);
   assert.equal(cards.subtotal, 11.25);
-  assert.equal(paperBoxes.subtotal, 2500);
-  assert.equal(customBoxes.baseSubtotal, 2500);
-  assert.equal(calculateQuote(getProduct('paper-boxes'), { quantity: 1000, preset: 0, options: ['matte-lamination'] }).subtotal, 3750);
+  assert.equal(paperBoxes.subtotal, 650);
+  assert.equal(customBoxes.baseSubtotal, 650);
+  assert.equal(calculateQuote(getProduct('paper-boxes'), { quantity: 1000, preset: 0, options: ['matte-lamination'] }).subtotal, 975);
   const badges = getProduct('acrylic-badges');
   assert.deepEqual(getUnitPriceRange(badges), { minimum: 25, maximum: 25 });
   assert.equal(calculateQuote(badges).subtotal, 250);
@@ -1012,6 +1015,59 @@ test('the calculator accepts grouped quantities from Arabic and English keyboard
     assert.deepEqual(calculateQuote(product, { quantity }), expected);
   }
   assert.equal(calculateQuote(product, { quantity: '12,50' }).status, 'invalid');
+});
+
+test('manual sizes use the catalogue conversion, quantity tier and finish on the unrounded order', () => {
+  const cases = [
+    ['brochures-and-flyers', { width: '١٠٫٥', height: '٢٠' }, 100, 54.60],
+    ['folded-leaflets', { width: 10, height: 20, folds: 2 }, 1000, 520],
+    ['magazines', { width: 10, height: 20, pages: 12 }, 100, 312],
+    ['premium-paper-printing', { width: 10, height: 20, pages: 2 }, 100, 104],
+    ['payment-voucher-books', { width: 10, height: 20 }, 6, 54],
+    ['paper-boxes', { width: 10, height: 20, depth: 5 }, 1000, 1300],
+    ['paper-bags', { width: 10, height: 20, depth: 5 }, 1000, 1000],
+    ['custom-acrylic-award', { width: 10, height: 20, depth: 0.5 }, 1, 10],
+    ['acrylic-desk-nameplate', { width: 10, height: 20, depth: 0.5 }, 10, 200],
+    ['business-cards', { width: 10, height: 20 }, 500, 100],
+  ];
+  for (const [id, customSize, quantity, subtotal] of cases) {
+    const quote = calculateQuote(getProduct(id), { customSize, quantity });
+    assert.equal(quote.status, 'estimate', id);
+    assert.equal(quote.subtotal, subtotal, id);
+  }
+  const flyers = getProduct('brochures-and-flyers');
+  assert.equal(calculateQuote(flyers, { customSize: { width: 10, height: 20 }, quantity: 100,
+    options: ['gloss-lamination'] }).subtotal, 78);
+  const nameplate = getProduct('acrylic-desk-nameplate');
+  assertUnpricedReview(calculateQuote(nameplate, { customSize: { width: 10, height: 20, depth: 0.5 }, quantity: 9 }));
+  assertUnpricedReview(calculateQuote(getProduct('business-cards'), { customSize: { width: 20, height: 16 }, quantity: 500 }));
+  for (const customSize of [{ width: 0, height: 4 }, { width: '', height: 10 }, { width: '-1', height: 20 }]) {
+    assert.equal(calculateQuote(flyers, { customSize, quantity: 100 }).status, 'invalid');
+  }
+  assert.equal(calculateQuote(getProduct('magazines'), { customSize: { width: 10, height: 20, pages: 1.5 }, quantity: 100 }).status, 'invalid');
+});
+
+test('custom dimensions survive cart storage, repricing, and the bilingual order handoff', () => {
+  const item = { productId: 'paper-boxes', quantity: 1000, customSize: { width: '١٠', height: 20, depth: 5 }, options: [] };
+  let cart = addCartItem([], item);
+  cart = addCartItem(cart, { ...item, customSize: { width: 10, height: 20, depth: 5 } });
+  assert.equal(cart.length, 1);
+  assert.equal(cart[0].quantity, 2000);
+  cart = addCartItem(cart, { ...item, customSize: { width: 20, height: 10, depth: 5 } });
+  cart = addCartItem(cart, { productId: item.productId, preset: 0, quantity: 1000 });
+  assert.equal(cart.length, 3);
+  const saved = JSON.stringify(cart);
+  const restored = readCart({ getItem: () => saved });
+  assert.deepEqual(restored, cart);
+  assert.equal(summarizeCart(restored).estimatedSubtotal, 4550);
+  for (const lang of ['en', 'ar']) {
+    const t = copy[lang];
+    const detail = describeCartItem(restored[0], t, lang);
+    assert.match(detail.presetLabel, /10 × 20 × 5/);
+    assert.ok(makeBrief(detail.product, { ...restored[0], extra: '' }, t, lang).includes(detail.presetLabel));
+    assert.ok(orderMessage(restored, t, lang).includes(detail.presetLabel));
+    assert.ok(cartPage(restored, t, lang).includes('10 × 20 × 5'));
+  }
 });
 
 test('the cart merges identical configurations and retains distinct lines', () => {
@@ -1146,7 +1202,7 @@ test('WhatsApp checkout encodes every item in the current language', () => {
 
 test('card collections and option lists preserve native list and selection semantics', () => {
   const product = getProduct('paper-boxes');
-  const fixedSize = getProduct('business-cards');
+  const fixedSize = getProduct('round-badges');
   const state = { productId: product.id, preset: 0, quantity: product.minimum, options: [], extraEnabled: true, extra: '' };
   for (const lang of ['en', 'ar']) {
     const t = copy[lang];
@@ -1169,11 +1225,14 @@ test('card collections and option lists preserve native list and selection seman
     assert.match(productGrid(products, t, lang), /<ul class="product-grid m3-card-list" role="list">/);
     assert.match(categoryChip('all', t.all, 'all', lang), /aria-current="page".*class="icon chip-check"/);
     const calculator = calculatorPage(state, t, lang);
-    assert.equal((calculator.match(/type="radio" name="preset"/g) ?? []).length, 3);
+    assert.equal((calculator.match(/type="radio" name="preset" value="\d+"/g) ?? []).length, 3);
+    assert.equal((calculator.match(/name="preset" value="custom" aria-controls="quote-custom-size"/g) ?? []).length, 1);
+    assert.match(calculator, /id="quote-custom-size" hidden disabled/);
     assert.ok(calculator.includes(lang === 'ar' ? 'المقاس أو المواصفة' : 'Size or specification'));
     assert.doesNotMatch(calculator, /preset-quantity/);
     const fixedSizeCalculator = calculatorPage({ ...state, productId: fixedSize.id, quantity: fixedSize.minimum }, t, lang);
     assert.equal((fixedSizeCalculator.match(/type="radio" name="preset"/g) ?? []).length, 1);
+    assert.doesNotMatch(fixedSizeCalculator, /id="quote-custom-size"/);
     assert.match(calculator, /<select id="quote-product"/);
     assert.match(about(t, lang), /<li class="m3-list-item"><details><summary>/);
   }

@@ -23,8 +23,15 @@ function normalizeItem(configuration) {
     extraEnabled: extraEnabled === true,
     extra: extraEnabled === true && typeof extra === 'string' ? extra.slice(0, 1200).trim() : '',
   };
+  if (configuration.customSize != null) item.customSize = configuration.customSize;
   const result = calculateQuote(product, { ...item, customRequirements: item.extraEnabled });
-  return result.status === 'estimate' || result.status === 'review' ? { ...item, quantity: result.quantity } : null;
+  if (result.status !== 'estimate' && result.status !== 'review') return null;
+  if (item.customSize != null) {
+    // A manual size is independent of whichever suggested size the customer edited.
+    item.preset = 0;
+    item.customSize = result.preset.dimensions;
+  }
+  return { ...item, quantity: result.quantity };
 }
 
 export function readCart(storage) {
@@ -49,10 +56,17 @@ export function addCartItem(cart, configuration) {
   if (!incoming) return null;
 
   const index = cart.findIndex(item => item.productId === incoming.productId && item.preset === incoming.preset &&
+    sameSize(item.customSize, incoming.customSize) &&
     item.extraEnabled === incoming.extraEnabled && item.extra === incoming.extra &&
     item.options.length === incoming.options.length && item.options.every((id, i) => id === incoming.options[i]));
   if (index < 0) return [...cart, incoming];
   return updateCartQuantity(cart, index, cart[index].quantity + incoming.quantity);
+}
+
+function sameSize(left, right) {
+  if (!left || !right) return !left && !right;
+  return Object.keys(right).length === Object.keys(left).length &&
+    Object.entries(right).every(([field, value]) => left[field] === value);
 }
 
 export function updateCartQuantity(cart, index, quantity) {

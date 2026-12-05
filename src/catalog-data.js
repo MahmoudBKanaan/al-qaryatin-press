@@ -1,3 +1,4 @@
+// Retail catalogue rows keep distinct identities even when two products share a code.
 export const products = [
   {
     "id": "custom-paper-cards",
@@ -9,6 +10,10 @@ export const products = [
     "catalogCategory": "Paper cards",
     "type": "Paper sheet",
     "available": true,
+    "measurePricing": {
+      "kind": "area",
+      "rate": 25
+    },
     "minimum": 100,
     "maximum": 100000,
     "maximumStandardAreaCm2": 600,
@@ -82,6 +87,10 @@ export const products = [
     "catalogCategory": "Paper cards",
     "type": "Paper sheet",
     "available": true,
+    "measurePricing": {
+      "kind": "fixedArea",
+      "rate": 0.2
+    },
     "minimum": 500,
     "maximum": 100000,
     "maximumStandardAreaCm2": 300,
@@ -118,6 +127,10 @@ export const products = [
     "catalogCategory": "Paper packaging",
     "type": "Box",
     "available": true,
+    "measurePricing": {
+      "kind": "box",
+      "rate": 13
+    },
     "minimum": 1000,
     "maximum": 100000,
     "lowerThreshold": "NA",
@@ -176,6 +189,10 @@ export const products = [
     "catalogCategory": "Paper packaging",
     "type": "Bag",
     "available": true,
+    "measurePricing": {
+      "kind": "box",
+      "rate": 10
+    },
     "minimum": 1000,
     "maximum": 100000,
     "lowerThreshold": "NA",
@@ -232,11 +249,15 @@ export const products = [
     "catalogCategory": "Marketing print",
     "type": "Paper sheet",
     "available": true,
-    "minimum": 100,
+    "measurePricing": {
+      "kind": "folds",
+      "rate": 13
+    },
+    "minimum": 1000,
     "maximum": 100000,
     "maximumStandardAreaCm2": 1500,
-    "lowerThreshold": 20,
-    "smallOrderValue": "4x",
+    "lowerThreshold": 100,
+    "smallOrderValue": "2x",
     "turnaround": "Approximately 12 to 36 hours",
     "turnaroundAr": "حوالي 12 إلى 36 ساعة",
     "material": "Coated or uncoated paper suitable for folding.",
@@ -307,11 +328,15 @@ export const products = [
     "catalogCategory": "Marketing print",
     "type": "Paper sheet",
     "available": true,
-    "minimum": 100,
+    "measurePricing": {
+      "kind": "area",
+      "rate": 13
+    },
+    "minimum": 1000,
     "maximum": 100000,
     "maximumStandardAreaCm2": 1500,
-    "lowerThreshold": 20,
-    "smallOrderValue": "4x",
+    "lowerThreshold": 100,
+    "smallOrderValue": "2x",
     "turnaround": "Approximately 10 to 24 hours",
     "turnaroundAr": "حوالي 10 إلى 24 ساعة",
     "material": "Coated or uncoated printing paper.",
@@ -374,6 +399,10 @@ export const products = [
     "catalogCategory": "Books and magazines",
     "type": "Book or pad",
     "available": true,
+    "measurePricing": {
+      "kind": "pages",
+      "rate": 13
+    },
     "minimum": 100,
     "maximum": 100000,
     "maximumStandardAreaCm2": 1500,
@@ -418,6 +447,10 @@ export const products = [
     "catalogCategory": "Books and magazines",
     "type": "Book or pad",
     "available": true,
+    "measurePricing": {
+      "kind": "pages",
+      "rate": 2
+    },
     "minimum": 1,
     "maximum": 100000,
     "maximumStandardAreaCm2": 1500,
@@ -468,6 +501,10 @@ export const products = [
     "catalogCategory": "Books and magazines",
     "type": "Book or pad",
     "available": true,
+    "measurePricing": {
+      "kind": "pages",
+      "rate": 10
+    },
     "minimum": 1,
     "maximum": 100000,
     "maximumStandardAreaCm2": 1500,
@@ -518,6 +555,7 @@ export const products = [
     "catalogCategory": "Binding and finishing",
     "type": "Service",
     "available": true,
+    "piecePrice": 5,
     "minimum": 1,
     "maximum": 100000,
     "lowerThreshold": "-",
@@ -558,6 +596,7 @@ export const products = [
     "catalogCategory": "Badges and pins",
     "type": "Badge",
     "available": true,
+    "piecePrice": 20,
     "minimum": 10,
     "maximum": 100000,
     "lowerThreshold": 1,
@@ -587,6 +626,7 @@ export const products = [
     "catalogCategory": "Badges and pins",
     "type": "Badge",
     "available": true,
+    "piecePrice": 25,
     "minimum": 10,
     "maximum": 100000,
     "lowerThreshold": 1,
@@ -622,6 +662,7 @@ export const products = [
     "catalogCategory": "Badges and pins",
     "type": "Badge",
     "available": true,
+    "piecePrice": 25,
     "minimum": 10,
     "maximum": 100000,
     "lowerThreshold": 2,
@@ -657,6 +698,10 @@ export const products = [
     "catalogCategory": "Business books and forms",
     "type": "Book or pad",
     "available": true,
+    "measurePricing": {
+      "kind": "pad",
+      "rate": 4.5
+    },
     "minimum": 6,
     "maximum": 100000,
     "maximumStandardAreaCm2": 1400,
@@ -716,6 +761,10 @@ export const products = [
     "catalogCategory": "Business books and forms",
     "type": "Book or pad",
     "available": true,
+    "measurePricing": {
+      "kind": "pad",
+      "rate": 4.5
+    },
     "minimum": 6,
     "maximum": 100000,
     "maximumStandardAreaCm2": 1400,
@@ -775,6 +824,10 @@ export const products = [
     "catalogCategory": "Business books and forms",
     "type": "Book or pad",
     "available": true,
+    "measurePricing": {
+      "kind": "pad",
+      "rate": 4.5
+    },
     "minimum": 6,
     "maximum": 100000,
     "maximumStandardAreaCm2": 1400,
@@ -834,6 +887,10 @@ export const products = [
     "catalogCategory": "Business books and forms",
     "type": "Book or pad",
     "available": true,
+    "measurePricing": {
+      "kind": "pad",
+      "rate": 4.5
+    },
     "minimum": 6,
     "maximum": 100000,
     "maximumStandardAreaCm2": 1400,
@@ -893,6 +950,10 @@ export const products = [
     "catalogCategory": "Office stationery",
     "type": "Book or pad",
     "available": true,
+    "measurePricing": {
+      "kind": "pad",
+      "rate": 16
+    },
     "minimum": 6,
     "maximum": 100000,
     "maximumStandardAreaCm2": 1400,
@@ -941,6 +1002,10 @@ export const products = [
     "catalogCategory": "Coupons",
     "type": "Book or pad",
     "available": true,
+    "measurePricing": {
+      "kind": "pad",
+      "rate": 8
+    },
     "minimum": 10,
     "maximum": 100000,
     "maximumStandardAreaCm2": 600,
@@ -981,6 +1046,10 @@ export const products = [
     "catalogCategory": "Coupons",
     "type": "Book or pad",
     "available": true,
+    "measurePricing": {
+      "kind": "pad",
+      "rate": 25
+    },
     "minimum": 10,
     "maximum": 100000,
     "maximumStandardAreaCm2": 600,
@@ -1021,6 +1090,10 @@ export const products = [
     "catalogCategory": "Stickers",
     "type": "Sticker",
     "available": true,
+    "measurePricing": {
+      "kind": "area",
+      "rate": 30
+    },
     "minimum": 500,
     "maximum": 100000,
     "maximumStandardAreaCm2": 1500,
@@ -1068,6 +1141,10 @@ export const products = [
     "catalogCategory": "Stickers",
     "type": "Sticker",
     "available": true,
+    "measurePricing": {
+      "kind": "area",
+      "rate": 50
+    },
     "minimum": 500,
     "maximum": 100000,
     "maximumStandardAreaCm2": 600,
@@ -1109,12 +1186,16 @@ export const products = [
     "id": "large-a4-nylon-stickers",
     "row": 24,
     "code": "A0022",
-    "name": "Large A4 nylon stickers",
+    "name": "Nylon stickers",
     "nameAr": "ستكر نايلون",
     "category": "stickers",
     "catalogCategory": "Stickers",
     "type": "Sticker",
     "available": true,
+    "measurePricing": {
+      "kind": "area",
+      "rate": 50
+    },
     "minimum": 10,
     "maximum": 100000,
     "maximumStandardAreaCm2": 1000000,
@@ -1125,8 +1206,8 @@ export const products = [
     "turnaroundAr": "حوالي 12 إلى 36 ساعة",
     "material": "Self-adhesive plastic film.",
     "materialAr": "غشاء بلاستيكي لاصق ذاتيًا.",
-    "description": "Large nylon stickers give product graphics more room on the label. The printed self-adhesive film peels away from its backing for application.",
-    "descriptionAr": "ملصقات نايلون كبيرة تعطي رسومات المنتج مساحة أوسع. يُطبع التصميم على فيلم ذاتي اللصق يُفصل عن ورقة الحماية عند التثبيت.",
+    "description": "Nylon stickers for product labels and packaging, printed and cut to the approved size.",
+    "descriptionAr": "ملصقات نايلون للعبوات والمنتجات، تُطبع وتُقص بالمقاس المعتمد.",
     "specifications": "Print the design and cut the shape at the approved size on a removable backing liner.",
     "specificationsAr": "طباعة التصميم وقصّ الشكل بالمقاس المعتمد على بطانة خلفية قابلة للإزالة.",
     "requirements": "Design content",
@@ -1157,12 +1238,16 @@ export const products = [
     "id": "large-a4-german-vinyl-stickers",
     "row": 25,
     "code": "A0023",
-    "name": "Large A4 German vinyl stickers",
+    "name": "German vinyl stickers",
     "nameAr": "ستكر ألماني",
     "category": "stickers",
     "catalogCategory": "Stickers",
     "type": "Sticker",
     "available": true,
+    "measurePricing": {
+      "kind": "area",
+      "rate": 70
+    },
     "minimum": 10,
     "maximum": 100000,
     "maximumStandardAreaCm2": 1000000,
@@ -1211,6 +1296,10 @@ export const products = [
     "catalogCategory": "Advertising banners",
     "type": "Banner",
     "available": true,
+    "measurePricing": {
+      "kind": "area",
+      "rate": 50
+    },
     "minimum": 10,
     "maximum": 100000,
     "maximumStandardAreaCm2": 500000,
@@ -1250,6 +1339,10 @@ export const products = [
     "catalogCategory": "Advertising banners",
     "type": "Banner",
     "available": true,
+    "measurePricing": {
+      "kind": "area",
+      "rate": 70
+    },
     "minimum": 10,
     "maximum": 100000,
     "maximumStandardAreaCm2": 500000,
@@ -1289,6 +1382,7 @@ export const products = [
     "catalogCategory": "Display stands",
     "type": "Stand",
     "available": true,
+    "piecePrice": 140,
     "minimum": 1,
     "maximum": 100000,
     "lowerThreshold": "-",
@@ -1341,6 +1435,10 @@ export const products = [
     "catalogCategory": "Art prints",
     "type": "Canvas sheet",
     "available": true,
+    "measurePricing": {
+      "kind": "area",
+      "rate": 70
+    },
     "minimum": 1,
     "maximum": 100000,
     "maximumStandardAreaCm2": 45000,
@@ -1380,6 +1478,10 @@ export const products = [
     "catalogCategory": "Stickers",
     "type": "Sticker",
     "available": true,
+    "measurePricing": {
+      "kind": "area",
+      "rate": 70
+    },
     "minimum": 1,
     "maximum": 100000,
     "maximumStandardAreaCm2": 45000,
@@ -1419,6 +1521,10 @@ export const products = [
     "catalogCategory": "Stickers",
     "type": "Sticker",
     "available": true,
+    "measurePricing": {
+      "kind": "area",
+      "rate": 100
+    },
     "minimum": 1,
     "maximum": 100000,
     "maximumStandardAreaCm2": 45000,
@@ -1458,6 +1564,10 @@ export const products = [
     "catalogCategory": "Wall panels",
     "type": "Panel",
     "available": true,
+    "measurePricing": {
+      "kind": "area",
+      "rate": 110
+    },
     "minimum": 1,
     "maximum": 100000,
     "maximumStandardAreaCm2": 14000,
@@ -1497,6 +1607,10 @@ export const products = [
     "catalogCategory": "Wall panels",
     "type": "Panel",
     "available": true,
+    "measurePricing": {
+      "kind": "area",
+      "rate": 140
+    },
     "minimum": 1,
     "maximum": 100000,
     "maximumStandardAreaCm2": 28000,
@@ -1536,6 +1650,10 @@ export const products = [
     "catalogCategory": "Wall panels",
     "type": "Panel",
     "available": true,
+    "measurePricing": {
+      "kind": "area",
+      "rate": 180
+    },
     "minimum": 1,
     "maximum": 100000,
     "maximumStandardAreaCm2": 45000,
@@ -1575,6 +1693,10 @@ export const products = [
     "catalogCategory": "Wall panels",
     "type": "Panel",
     "available": true,
+    "measurePricing": {
+      "kind": "area",
+      "rate": 400
+    },
     "minimum": 1,
     "maximum": 100000,
     "maximumStandardAreaCm2": 45000,
@@ -1623,6 +1745,10 @@ export const products = [
     "catalogCategory": "Wall panels",
     "type": "Panel",
     "available": true,
+    "measurePricing": {
+      "kind": "area",
+      "rate": 140
+    },
     "minimum": 1,
     "maximum": 100000,
     "maximumStandardAreaCm2": 45000,
@@ -1662,6 +1788,10 @@ export const products = [
     "catalogCategory": "Display stands",
     "type": "Stand",
     "available": true,
+    "measurePricing": {
+      "kind": "area",
+      "rate": 140
+    },
     "minimum": 1,
     "maximum": 100000,
     "maximumStandardAreaCm2": 28000,
@@ -1701,6 +1831,10 @@ export const products = [
     "catalogCategory": "Display stands",
     "type": "Stand",
     "available": true,
+    "measurePricing": {
+      "kind": "area",
+      "rate": 160
+    },
     "minimum": 1,
     "maximum": 100000,
     "maximumStandardAreaCm2": 28000,
@@ -1749,6 +1883,10 @@ export const products = [
     "catalogCategory": "Display stands",
     "type": "Stand",
     "available": true,
+    "measurePricing": {
+      "kind": "area",
+      "rate": 500
+    },
     "minimum": 1,
     "maximum": 100000,
     "maximumStandardAreaCm2": 28000,
@@ -1797,6 +1935,10 @@ export const products = [
     "catalogCategory": "Display stands",
     "type": "Stand",
     "available": true,
+    "measurePricing": {
+      "kind": "area",
+      "rate": 500
+    },
     "minimum": 1,
     "maximum": 100000,
     "maximumStandardAreaCm2": 28000,
@@ -1845,6 +1987,10 @@ export const products = [
     "catalogCategory": "Desk nameplates",
     "type": "Panel",
     "available": true,
+    "measurePricing": {
+      "kind": "acrylic",
+      "rate": 200000
+    },
     "minimum": 1,
     "maximum": 100000,
     "minimumOrderVolumeCm3": 1000,
@@ -1885,6 +2031,7 @@ export const products = [
     "catalogCategory": "Stamps",
     "type": "Stamp",
     "available": true,
+    "piecePrice": 100,
     "minimum": 1,
     "maximum": 100000,
     "lowerThreshold": "-",
@@ -1920,6 +2067,10 @@ export const products = [
     "catalogCategory": "Display stands",
     "type": "Sheet",
     "available": true,
+    "measurePricing": {
+      "kind": "area",
+      "rate": 75
+    },
     "minimum": 100,
     "maximum": 100000,
     "lowerThreshold": 20,
@@ -1957,6 +2108,7 @@ export const products = [
     "catalogCategory": "Stamps",
     "type": "Stamp",
     "available": true,
+    "piecePrice": 60,
     "minimum": 1,
     "maximum": 100000,
     "lowerThreshold": "-",
@@ -1990,6 +2142,7 @@ export const products = [
     "catalogCategory": "Stamps",
     "type": "Stamp",
     "available": true,
+    "piecePrice": 60,
     "minimum": 1,
     "maximum": 100000,
     "lowerThreshold": "-",
@@ -2023,6 +2176,7 @@ export const products = [
     "catalogCategory": "Paper packaging",
     "type": "Cup",
     "available": true,
+    "piecePrice": 0.6,
     "minimum": 1000,
     "maximum": 100000,
     "lowerThreshold": "-",
@@ -2078,6 +2232,7 @@ export const products = [
     "catalogCategory": "Stickers",
     "type": "Sticker",
     "available": true,
+    "piecePrice": 0.4,
     "minimum": 1000,
     "maximum": 100000,
     "lowerThreshold": 100,
@@ -2133,6 +2288,7 @@ export const products = [
     "catalogCategory": "Office stationery",
     "type": "Sheet",
     "available": true,
+    "piecePrice": 2,
     "minimum": 1000,
     "maximum": 100000,
     "lowerThreshold": 100,
@@ -2168,6 +2324,7 @@ export const products = [
     "catalogCategory": "Office stationery",
     "type": "Binder",
     "available": true,
+    "piecePrice": 60,
     "minimum": 1,
     "maximum": 100000,
     "lowerThreshold": "-",
@@ -2203,6 +2360,7 @@ export const products = [
     "catalogCategory": "Promotional gifts",
     "type": "Cup",
     "available": true,
+    "piecePrice": 15,
     "minimum": 20,
     "maximum": 100000,
     "lowerThreshold": 1,
@@ -2236,6 +2394,10 @@ export const products = [
     "catalogCategory": "Document printing",
     "type": "Sheet",
     "available": true,
+    "measurePricing": {
+      "kind": "pages",
+      "rate": 2
+    },
     "minimum": 10,
     "maximum": 100000,
     "lowerThreshold": "-",
@@ -2273,6 +2435,10 @@ export const products = [
     "catalogCategory": "Document printing",
     "type": "Sheet",
     "available": true,
+    "measurePricing": {
+      "kind": "pages",
+      "rate": 10
+    },
     "minimum": 1,
     "maximum": 100000,
     "lowerThreshold": "-",
@@ -2310,6 +2476,10 @@ export const products = [
     "catalogCategory": "Specialty printing",
     "type": "Sheet",
     "available": true,
+    "measurePricing": {
+      "kind": "pages",
+      "rate": 15
+    },
     "minimum": 100,
     "maximum": 100000,
     "lowerThreshold": "-",
@@ -2347,10 +2517,14 @@ export const products = [
     "catalogCategory": "Specialty printing",
     "type": "Sheet",
     "available": true,
-    "minimum": 1,
+    "measurePricing": {
+      "kind": "pages",
+      "rate": 13
+    },
+    "minimum": 1000,
     "maximum": 100000,
-    "lowerThreshold": "-",
-    "smallOrderValue": "-",
+    "lowerThreshold": 100,
+    "smallOrderValue": "2x",
     "turnaround": "Approximately 12 to 36 hours",
     "turnaroundAr": "حوالي 12 إلى 36 ساعة",
     "material": "Premium paper in the selected weight and texture.",
@@ -2384,6 +2558,7 @@ export const products = [
     "catalogCategory": "Textile printing",
     "type": "Service",
     "available": true,
+    "piecePrice": 25,
     "minimum": 1,
     "maximum": 100000,
     "lowerThreshold": "-",
@@ -2423,6 +2598,7 @@ export const products = [
     "catalogCategory": "Textile printing",
     "type": "Service",
     "available": true,
+    "piecePrice": 40,
     "minimum": 1,
     "maximum": 100000,
     "lowerThreshold": "-",
@@ -2462,6 +2638,7 @@ export const products = [
     "catalogCategory": "Textile printing",
     "type": "Service",
     "available": true,
+    "piecePrice": 15,
     "minimum": 10,
     "maximum": 100000,
     "lowerThreshold": 5,
@@ -2495,6 +2672,7 @@ export const products = [
     "catalogCategory": "Promotional gifts",
     "type": "Keychain",
     "available": true,
+    "piecePrice": 35,
     "minimum": 10,
     "maximum": 100000,
     "lowerThreshold": 1,
@@ -2528,6 +2706,7 @@ export const products = [
     "catalogCategory": "Textile printing",
     "type": "Service",
     "available": true,
+    "piecePrice": 30,
     "minimum": 1,
     "maximum": 100000,
     "lowerThreshold": "-",
@@ -2561,6 +2740,7 @@ export const products = [
     "catalogCategory": "Textile printing",
     "type": "Service",
     "available": true,
+    "piecePrice": 40,
     "minimum": 1,
     "maximum": 100000,
     "lowerThreshold": "-",
@@ -2594,6 +2774,7 @@ export const products = [
     "catalogCategory": "Presentation awards",
     "type": "Award",
     "available": true,
+    "piecePrice": 240,
     "minimum": 1,
     "maximum": 100000,
     "lowerThreshold": "-",
@@ -2629,6 +2810,7 @@ export const products = [
     "catalogCategory": "Presentation awards",
     "type": "Award",
     "available": true,
+    "piecePrice": 140,
     "minimum": 1,
     "maximum": 100000,
     "lowerThreshold": "-",
@@ -2658,6 +2840,10 @@ export const products = [
     "catalogCategory": "Presentation awards",
     "type": "Award",
     "available": true,
+    "measurePricing": {
+      "kind": "acrylic",
+      "rate": 100000
+    },
     "minimum": 1,
     "maximum": 100000,
     "lowerThreshold": "-",
@@ -2687,6 +2873,7 @@ export const products = [
     "catalogCategory": "Presentation awards",
     "type": "Award",
     "available": true,
+    "piecePrice": 140,
     "minimum": 1,
     "maximum": 100000,
     "lowerThreshold": "-",
@@ -2722,6 +2909,7 @@ export const products = [
     "catalogCategory": "Presentation awards",
     "type": "Award",
     "available": true,
+    "piecePrice": 140,
     "minimum": 1,
     "maximum": 100000,
     "lowerThreshold": "-",
@@ -2757,6 +2945,7 @@ export const products = [
     "catalogCategory": "Design services",
     "type": "Service",
     "available": true,
+    "piecePrice": 50,
     "minimum": 1,
     "maximum": 100000,
     "lowerThreshold": "-",
@@ -2790,6 +2979,10 @@ export const products = [
     "catalogCategory": "Restaurant printing",
     "type": "Sheet",
     "available": true,
+    "measurePricing": {
+      "kind": "area",
+      "rate": 13
+    },
     "minimum": 1000,
     "maximum": 100000,
     "lowerThreshold": 100,
@@ -2860,6 +3053,10 @@ export const products = [
     "catalogCategory": "Event printing",
     "type": "Sheet",
     "available": true,
+    "measurePricing": {
+      "kind": "area",
+      "rate": 25
+    },
     "minimum": 100,
     "maximum": 100000,
     "lowerThreshold": 20,
