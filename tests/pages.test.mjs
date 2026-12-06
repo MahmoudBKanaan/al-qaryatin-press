@@ -278,7 +278,7 @@ test('the bilingual image catalogue publishes a labelled thumbnail and full-size
   }
 });
 
-test('the bilingual video catalogue publishes every clip and poster with localized playback links', async () => {
+test('the bilingual video catalogue publishes every clip and poster with separate play and download links', async () => {
   assert.ok(videos.length > 0);
   assert.equal(new Set(videos.map(video => video.id)).size, videos.length);
   assert.deepEqual(new Set(videos.map(video => video.category)), new Set(videoCategories.map(category => category.id)));
@@ -304,7 +304,8 @@ test('the bilingual video catalogue publishes every clip and poster with localiz
     const main = doc.match(/<main\b[^>]*>([\s\S]*?)<\/main>/)[1];
     assert.ok(main.includes(`>${t.videoCatalogue}</h1>`));
     for (const video of videos) {
-      assert.ok(main.includes('href="' + video.src + '"'), video.id);
+      assert.ok(main.includes(`href="${video.src}" data-video-open="${video.id}"`), video.id);
+      assert.ok(main.includes(`href="${video.src}" download="${video.id}.mp4"`), video.id);
       assert.ok(main.includes('src="' + video.poster + '"'), video.id);
       assert.ok(main.includes(escapeHtml(video[lang])), video.id);
     }

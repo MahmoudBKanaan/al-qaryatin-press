@@ -18,7 +18,7 @@ const text = {
     browse: 'Browse videos', all: 'All videos', collections: 'Filter videos by collection', search: 'Search videos',
     count: n => n === 1 ? '1 video' : n + ' videos', collectionCount: n => n + ' collections',
     play: 'Play', featured: 'Featured videos', previous: 'Previous video', next: 'Next video',
-    close: 'Close player', open: 'Open video file', failed: 'The video could not be played here. Try opening the video file.',
+    close: 'Close player', open: 'Open video file', download: 'Download video', failed: 'The video could not be played here. Try opening the video file.',
     empty: 'No matching videos', reset: 'Clear filters',
   },
   ar: {
@@ -26,7 +26,7 @@ const text = {
     browse: 'تصفّح الفيديوهات', all: 'كل الفيديوهات', collections: 'تصفية الفيديوهات حسب المجموعة', search: 'ابحث في الفيديوهات',
     count: n => n === 1 ? 'فيديو واحد' : n === 2 ? 'فيديوهان' : n >= 3 && n <= 10 ? n + ' فيديوهات' : n + ' فيديو',
     collectionCount: n => n + ' مجموعات', play: 'تشغيل', featured: 'فيديوهات مختارة', previous: 'الفيديو السابق', next: 'الفيديو التالي',
-    close: 'إغلاق المشغّل', open: 'فتح ملف الفيديو', failed: 'تعذّر تشغيل الفيديو هنا. يمكنك فتح ملف الفيديو مباشرة.',
+    close: 'إغلاق المشغّل', open: 'فتح ملف الفيديو', download: 'تنزيل الفيديو', failed: 'تعذّر تشغيل الفيديو هنا. يمكنك فتح ملف الفيديو مباشرة.',
     empty: 'لم نعثر على فيديوهات مطابقة', reset: 'مسح عوامل التصفية',
   },
 };
@@ -43,11 +43,16 @@ function videoLink(video, lang, feature = false) {
   const caption = feature
     ? `<span class="video-feature-caption"><span class="video-feature-title">${title}</span><span class="video-feature-time"><bdi dir="ltr">${time}</bdi></span></span>`
     : `<span class="video-card-caption"><small>${group}</small><strong>${title}</strong></span>`;
-  return `<a class="${feature ? 'video-feature' : 'video-card'}" href="${escapeHtml(video.src)}" data-video-open="${video.id}" aria-label="${text[lang].play} · ${title}">
-    <span class="video-still"><img ${feature ? 'loading="eager"' : 'loading="lazy"'} decoding="async" src="${escapeHtml(video.poster)}" width="${video.width}" height="${video.height}" alt="">
-      <span class="video-play">${icon('play')}</span>${feature ? '' : `<bdi class="video-duration" dir="ltr">${time}</bdi>`}</span>
-    ${caption}
-  </a>`;
+  const src = escapeHtml(video.src);
+  const downloadLabel = text[lang].download + ' · ' + title;
+  return `<div class="video-tile">
+    <a class="${feature ? 'video-feature' : 'video-card'}" href="${src}" data-video-open="${video.id}" aria-label="${text[lang].play} · ${title}">
+      <span class="video-still"><img ${feature ? 'loading="eager"' : 'loading="lazy"'} decoding="async" src="${escapeHtml(video.poster)}" width="${video.width}" height="${video.height}" alt="">
+        <span class="video-play">${icon('play')}</span>${feature ? '' : `<bdi class="video-duration" dir="ltr">${time}</bdi>`}</span>
+      ${caption}
+    </a>
+    <a class="video-tile-download" href="${src}" download="${video.id}.mp4" aria-label="${downloadLabel}" title="${downloadLabel}">${icon('download')}</a>
+  </div>`;
 }
 
 export function videoCataloguePage(lang) {
@@ -82,6 +87,7 @@ export function videoCataloguePage(lang) {
       <div class="video-stage"><video controls playsinline preload="none" aria-labelledby="video-player-title"></video></div>
       <p class="video-error" data-video-error role="status" hidden>${t.failed}</p>
       <div class="video-player-actions">
+        <a class="button button-tonal video-player-download" download>${icon('download')}${t.download}</a>
         <a data-video-direct class="gallery-original" target="_blank" rel="noopener">${t.open} ${icon('diagonal')}</a>
         <button type="button" class="gallery-round gallery-prev" data-video-step="-1" aria-label="${t.previous}">${icon('chevron')}</button>
         <button type="button" class="gallery-round gallery-next" data-video-step="1" aria-label="${t.next}">${icon('chevron')}</button>
@@ -98,6 +104,7 @@ export function mountVideoCatalogue(root, lang) {
   const filters = Array.from(gallery.querySelectorAll('[data-video-filter]'));
   const dialog = gallery.querySelector('.video-player');
   const player = dialog.querySelector('video');
+  const downloadLink = dialog.querySelector('a[download]');
   const errorText = dialog.querySelector('[data-video-error]');
   const params = new URLSearchParams(location.search);
   let category = categories.has(params.get('collection')) ? params.get('collection') : 'all';
@@ -132,6 +139,8 @@ export function mountVideoCatalogue(root, lang) {
     dialog.querySelector('#video-player-title').textContent = video[lang];
     dialog.querySelector('[data-video-category]').textContent = categories.get(video.category)[lang];
     dialog.querySelector('[data-video-direct]').href = video.src;
+    downloadLink.href = video.src;
+    downloadLink.download = video.id + '.mp4';
     for (const step of dialog.querySelectorAll('[data-video-step]')) step.disabled = playlist.length < 2;
     errorText.hidden = true;
     player.poster = video.poster;
