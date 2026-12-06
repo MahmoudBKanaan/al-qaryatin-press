@@ -42,8 +42,8 @@ const pages = {
       'تصفّح صور مطابع القريتين للاطلاع على نماذج من المطبوعات والتغليف واللوحات ووسائل العرض والهدايا. افتح أي صورة لمشاهدة تفاصيلها.'],
   },
   'video-catalogue': {
-    en: [copy.en.videoCatalogue, 'The Al Qaryatin Press video catalogue. Videos from the press will appear here.'],
-    ar: [copy.ar.videoCatalogue, 'كتالوج الفيديو الخاص بمطابع القريتين. ستظهر هنا مقاطع الفيديو من المطابع.'],
+    en: [copy.en.videoCatalogue, 'Tour the showroom and workshop at Al Qaryatin Press. Watch offset printing, see how packaging is made, and explore finished signage, awards and stationery.'],
+    ar: [copy.ar.videoCatalogue, 'تجوّل في معرض مطابع القريتين وورشتها. شاهد طباعة الأوفست وتصنيع العبوات، وتصفّح مقاطع تعرض اللوحات والدروع والمطبوعات المكتبية.'],
   },
   calculator: {
     en: ['Printing Cost Calculator & Quote Request',

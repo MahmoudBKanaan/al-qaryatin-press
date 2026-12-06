@@ -90,7 +90,7 @@ export async function buildSeo(dist, { indexable, mountPath = '/' }) {
       { path: 'catalogue', page: 'catalogue', content: cataloguePage(catalogue, t, lang) },
       { path: 'image-catalogue', page: 'image-catalogue', content: galleryPage(lang),
         images: galleryImages.map(image => `media/gallery/full/${image.id}.webp`) },
-      { path: 'video-catalogue', page: 'video-catalogue', content: videoCataloguePage(t) },
+      { path: 'video-catalogue', page: 'video-catalogue', content: videoCataloguePage(lang) },
       ...categories.map(category => ({
         path: categoryPath(category.id), page: 'catalogue',
         content: cataloguePage({ ...catalogue, category: category.id }, t, lang),

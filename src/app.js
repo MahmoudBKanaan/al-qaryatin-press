@@ -11,7 +11,6 @@ import { mountProductTape } from './product-tape.js';
 import { getPricePresets, getStandardOrder, normalizeDigits, parseCustomSizeValue } from './quote.js';
 import { DEFAULT_LANGUAGE, categoryFromPath, categoryPath, categoryRoute, isPage, route, routeFromURL, routePath } from './routes.js';
 import { renderHead } from './seo-head.js';
-import { videoCataloguePage } from './video-catalogue.js';
 import { about, footer, header, home, number, productDetail } from './views.js';
 
 const app = document.querySelector('#app');
@@ -34,6 +33,7 @@ let noticeTimer;
 let unmountHeroCarousel = () => {};
 let unmountPaperChase = () => {};
 let galleryView;
+let videoView;
 let unmountGallery;
 let paperChasePlayed = false;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -135,7 +135,7 @@ function render({ focusPage = false, animateEntry = false } = {}) {
     content = galleryView.galleryPage(language);
   } else if (path === 'video-catalogue') {
     currentPage = path;
-    content = videoCataloguePage(t);
+    content = videoView.videoCataloguePage(language);
   } else if (path.startsWith('product/')) {
     const found = getProduct(path.slice('product/'.length));
     const product = isAvailable(found) ? found : null;
@@ -196,6 +196,12 @@ function mountPageControls() {
   });
   if (currentPage === 'catalogue') revealCatalogueCategory();
   if (currentPage === 'image-catalogue') unmountGallery = galleryView.mountGallery(app.querySelector('#main'), language);
+  if (currentPage === 'video-catalogue') unmountGallery = videoView.mountVideoCatalogue(app.querySelector('#main'), language);
+}
+
+async function loadGalleryView(path) {
+  if (path === 'image-catalogue') galleryView ??= await import('./gallery-view.js');
+  if (path === 'video-catalogue') videoView ??= await import('./video-catalogue.js');
 }
 
 function renderNavigation({ path = readRoute().path, commit, switchLanguage = false, selectCategory = false } = {}) {
@@ -205,9 +211,9 @@ function renderNavigation({ path = readRoute().path, commit, switchLanguage = fa
   async function update(animateEntry) {
     // A skipped native transition can still call its update after a newer navigation.
     if (request !== navigationRequest) return;
-    if (path === 'image-catalogue' && !galleryView) {
+    if (path === 'image-catalogue' || path === 'video-catalogue') {
       try {
-        galleryView = await import('./gallery-view.js');
+        await loadGalleryView(path);
       } catch (error) {
         if (request === navigationRequest) {
           console.error(error);
@@ -624,5 +630,5 @@ window.addEventListener('popstate', () => renderNavigation());
 window.addEventListener('hashchange', () => {
   if (location.hash.startsWith('#/')) renderNavigation();
 });
-if (readRoute().path === 'image-catalogue') galleryView = await import('./gallery-view.js');
+await loadGalleryView(readRoute().path);
 if (navigationRequest === 0 && !usePrerenderedDocument()) render();

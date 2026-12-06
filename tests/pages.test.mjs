@@ -11,6 +11,7 @@ import { cataloguePage, catalogueResults } from '../dist/src/catalogue-view.js';
 import { cartPage } from '../dist/src/cart-view.js';
 import { copy } from '../dist/src/copy.js';
 import { galleryCategories, galleryImages } from '../dist/src/gallery-data.js';
+import { videoCategories, videos } from '../dist/src/video-data.js';
 import { addCartItem, describeCartItem, orderMessage, persistCart, readCart, removeCartItem, summarizeCart, updateCartQuantity, whatsappOrderUrl } from '../dist/src/cart.js';
 import { paperFoot } from '../dist/src/paper-chase-art.js';
 import { createPaperChaseRoute, paperChaseDuration, paperChaseFrame } from '../dist/src/paper-chase.js';
@@ -277,7 +278,21 @@ test('the bilingual image catalogue publishes a labelled thumbnail and full-size
   }
 });
 
-test('the bilingual video catalogue opens to an empty collection from the site navigation', async () => {
+test('the bilingual video catalogue publishes every clip and poster with localized playback links', async () => {
+  assert.ok(videos.length > 0);
+  assert.equal(new Set(videos.map(video => video.id)).size, videos.length);
+  assert.deepEqual(new Set(videos.map(video => video.category)), new Set(videoCategories.map(category => category.id)));
+  const mediaFiles = await readdir(new URL('media/videos/', site), { withFileTypes: true });
+  const posters = await readdir(new URL('media/videos/posters/', site));
+  assert.deepEqual(mediaFiles.filter(entry => entry.isFile()).map(entry => entry.name).sort(), videos.map(video => video.id + '.mp4').sort());
+  assert.deepEqual(posters.sort(), videos.map(video => video.id + '.webp').sort());
+  for (const video of videos) {
+    assert.equal(new URL(video.src, site).href, new URL('media/videos/' + video.id + '.mp4', site).href);
+    assert.equal(new URL(video.poster, site).href, new URL('media/videos/posters/' + video.id + '.webp', site).href);
+    assert.ok(video.duration > 0 && video.width > 0 && video.height > 0, video.id);
+    assert.match(video.ar, /[\u0600-\u06ff]/);
+    assert.match(video.en, /[A-Za-z]/);
+  }
   for (const [lang, prefix, alternate] of [['en', 'en/', 'ar/'], ['ar', 'ar/', 'en/']]) {
     const [homePage, doc] = await Promise.all([documentMarkup(prefix), documentMarkup(prefix + 'video-catalogue/')]);
     const href = `href="./${prefix}video-catalogue/"`;
@@ -288,9 +303,13 @@ test('the bilingual video catalogue opens to an empty collection from the site n
     assert.ok(doc.includes(`data-action="language" href="./${alternate}video-catalogue/"`));
     const main = doc.match(/<main\b[^>]*>([\s\S]*?)<\/main>/)[1];
     assert.ok(main.includes(`>${t.videoCatalogue}</h1>`));
-    assert.ok(main.includes(escapeHtml(t.videoCatalogueEmpty)));
-    assert.doesNotMatch(main, /<(video|source|iframe)\b/i);
-    assert.ok(schemaGraph(doc).every(node => node['@type'] !== 'VideoObject'));
+    for (const video of videos) {
+      assert.ok(main.includes('href="' + video.src + '"'), video.id);
+      assert.ok(main.includes('src="' + video.poster + '"'), video.id);
+      assert.ok(main.includes(escapeHtml(video[lang])), video.id);
+    }
+    assert.doesNotMatch(main, /<(?:video|source)\b[^>]*\bsrc=|\bautoplay\b/i);
+    assert.ok(schemaGraph(doc).some(node => node['@type'] === 'CollectionPage' && node.inLanguage === lang));
   }
 });
 

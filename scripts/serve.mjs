@@ -17,6 +17,7 @@ const types = {
   '.css': 'text/css; charset=utf-8',
   '.webp': 'image/webp',
   '.jpg': 'image/jpeg',
+  '.mp4': 'video/mp4',
   '.woff2': 'font/woff2',
   '.png': 'image/png',
   '.svg': 'image/svg+xml',
@@ -40,13 +41,41 @@ function notFound(response, lang = DEFAULT_LANGUAGE) {
   }
 }
 
+function serveVideo(request, response, target, headers) {
+  const size = statSync(target).size;
+  headers['Accept-Ranges'] = 'bytes';
+  let start = 0;
+  let end = size - 1;
+  const range = request.method === 'GET' && request.headers.range;
+  if (range) {
+    const match = /^bytes=(\d*)-(\d*)$/.exec(range);
+    if (!match || (!match[1] && !match[2])) {
+      response.writeHead(416, { ...headers, 'Content-Range': 'bytes */' + size }).end();
+      return;
+    }
+    start = match[1] ? Number(match[1]) : Math.max(0, size - Number(match[2]));
+    if (match[1] && match[2]) end = Math.min(end, Number(match[2]));
+    if (start > end || start >= size) {
+      response.writeHead(416, { ...headers, 'Content-Range': 'bytes */' + size }).end();
+      return;
+    }
+    headers['Content-Range'] = `bytes ${start}-${end}/${size}`;
+  }
+  response.writeHead(range ? 206 : 200, { ...headers, 'Content-Length': end - start + 1 });
+  if (request.method === 'HEAD') return response.end();
+  const stream = createReadStream(target, { start, end });
+  response.on('close', () => stream.destroy());
+  stream.pipe(response);
+}
+
 http.createServer((request, response) => {
   try {
     const url = new URL(request.url, baseURL);
     const pathname = decodeURIComponent(url.pathname);
     const page = routeFromURL(url, baseURL);
     const isHtml = knownPage(page);
-    const isAsset = /^\/(?:sitemap\.xml|robots\.txt|styles\.css|src\/[^/]+\.js|app\/[a-f0-9]{16}\/[^/]+\.js|(?:media|media\/share|fonts)\/[^/]+|media\/gallery\/(?:thumb|full)\/[a-z0-9-]+\.webp)$/.test(pathname);
+    const isVideo = /^\/media\/videos\/[a-z0-9-]+\.mp4$/.test(pathname);
+    const isAsset = isVideo || /^\/(?:sitemap\.xml|robots\.txt|styles\.css|src\/[^/]+\.js|app\/[a-f0-9]{16}\/[^/]+\.js|(?:media|media\/share|fonts)\/[^/]+|media\/gallery\/(?:thumb|full)\/[a-z0-9-]+\.webp|media\/videos\/posters\/[a-z0-9-]+\.webp)$/.test(pathname);
     if (!isHtml && !isAsset) {
       notFound(response, page?.lang);
       return;
@@ -67,7 +96,9 @@ http.createServer((request, response) => {
       'Content-Type': types[extname(target)] || 'application/octet-stream',
       'Cache-Control': 'no-store',
     };
-    if (isHtml && !useDist && directory) {
+    if (isVideo) {
+      serveVideo(request, response, target, headers);
+    } else if (isHtml && !useDist && directory) {
       const depth = directory.split('/').filter(Boolean).length;
       const html = readFileSync(target, 'utf8').replace('<base href="./">', `<base href="${'../'.repeat(depth)}">`);
       response.writeHead(200, headers).end(html);
