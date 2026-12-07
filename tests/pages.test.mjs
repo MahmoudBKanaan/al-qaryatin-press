@@ -752,12 +752,12 @@ test('published detail prices use each size’s standard minimum quantity', () =
 
 test('catalogue small-order tiers apply at their exact quantity boundaries', () => {
   const tiers = new Map([
-    [2, [20, 4, 100]], [6, [100, 2, 1000]], [7, [100, 2, 1000]], [8, [20, 4, 100]],
+    [2, [20, 2, 100]], [6, [100, 2, 1000]], [7, [100, 2, 1000]], [8, [5, 2, 50]],
     [12, [1, 2, 10]], [13, [1, 2, 10]], [14, [2, 2, 10]],
-    [22, [100, 4, 500]], [23, [100, 4, 500]], [24, [1, 1.5, 10]], [25, [1, 1.5, 10]],
+    [22, [100, 2, 500]], [23, [100, 2, 500]], [24, [1, 1.5, 10]], [25, [1, 1.5, 10]],
     [26, [1, 1.2, 10]], [27, [1, 1.2, 10]], [43, [20, 3, 100]],
     [47, [100, 2, 1000]], [48, [100, 2, 1000]], [50, [1, 2, 20]],
-    [54, [100, 2, 1000]], [57, [5, 1.5, 10]], [58, [1, 1.5, 10]], [72, [100, 2, 1000]], [73, [20, 3, 100]],
+    [54, [100, 2, 1000]], [57, [5, 1.5, 10]], [58, [1, 1.5, 10]], [72, [100, 2, 1000]], [73, [20, 2, 100]],
   ]);
   assert.deepEqual(products.filter(product => getSmallOrderTier(product)).map(product => product.row), [...tiers.keys()]);
 
@@ -816,14 +816,14 @@ test('catalogue small-order tiers apply at their exact quantity boundaries', () 
 test('small-order pricing accepts localized quantities and combines separate finish charges once', () => {
   const cards = getProduct('custom-paper-cards');
   const base = calculateQuote(cards, { preset: 0, quantity: 20 });
-  assert.equal(base.quantityMultiplier, 4);
-  assert.equal(base.subtotal, 9);
+  assert.equal(base.quantityMultiplier, 2);
+  assert.equal(base.subtotal, 4.50);
   for (const quantity of ['20', '٢٠', '۲۰']) {
     assert.deepEqual(calculateQuote(cards, { preset: 0, quantity }), base);
   }
   const doubleSided = calculateQuote(cards, { preset: 0, quantity: '٢٠', options: ['double-sided-printing'] });
-  assert.equal(doubleSided.quantityMultiplier, 4);
-  assert.equal(doubleSided.subtotal, 18);
+  assert.equal(doubleSided.quantityMultiplier, 2);
+  assert.equal(doubleSided.subtotal, 9);
 
   const stickers = getProduct('paper-cup-stickers');
   // The size option is already represented in the selected preset rate of SAR 0.48.
@@ -1038,10 +1038,15 @@ test('the calculator accepts grouped quantities from Arabic and English keyboard
 });
 
 test('manual sizes use the catalogue conversion, quantity tier and finish on the unrounded order', () => {
+  const formats = getPricePresets(getProduct('menu-printing'));
+  assert.deepEqual(formats.map(preset => preset.size), ['A5 · 14.8 × 21 cm', 'A4 · 21 × 29.7 cm', 'A3 · 29.7 × 42 cm']);
+  assert.deepEqual(formats.map(preset => preset.sizeAr), ['A5 · 14.8 × 21 سم', 'A4 · 21 × 29.7 سم', 'A3 · 29.7 × 42 سم']);
   const cases = [
     ['brochures-and-flyers', { width: '١٠٫٥', height: '٢٠' }, 100, 54.60],
     ['folded-leaflets', { width: 10, height: 20, folds: 2 }, 1000, 520],
-    ['magazines', { width: 10, height: 20, pages: 12 }, 100, 312],
+    ['magazines', { width: 10, height: 20, pages: 12 }, 5, 31.20],
+    ['magazines', { width: 10, height: 20, pages: 12 }, 49, 305.76],
+    ['magazines', { width: 10, height: 20, pages: 12 }, 50, 156],
     ['premium-paper-printing', { width: 10, height: 20, pages: 2 }, 100, 104],
     ['payment-voucher-books', { width: 10, height: 20 }, 6, 54],
     ['paper-boxes', { width: 10, height: 20, depth: 5 }, 1000, 1300],
@@ -1065,6 +1070,34 @@ test('manual sizes use the catalogue conversion, quantity tier and finish on the
     assert.equal(calculateQuote(flyers, { customSize, quantity: 100 }).status, 'invalid');
   }
   assert.equal(calculateQuote(getProduct('magazines'), { customSize: { width: 10, height: 20, pages: 1.5 }, quantity: 100 }).status, 'invalid');
+});
+
+test('garment print dimensions use the per-piece rate and keep rear-print sizes for review', () => {
+  for (const [productId, rate] of [['garment-printing', 25], ['dtf-garment-printing', 40]]) {
+    const product = getProduct(productId);
+    const item = { productId, quantity: 3, options: [], customSize: { width: 12.5, height: 8 } };
+    const front = calculateQuote(product, item);
+    assert.equal(front.status, 'estimate');
+    assert.equal(front.subtotal, 3 * rate);
+    const withBack = { ...item, customSize: { ...item.customSize, backWidth: '١٨', backHeight: 20 } };
+    const both = calculateQuote(product, withBack);
+    assert.equal(both.status, 'review');
+    assert.equal(both.baseSubtotal, front.subtotal);
+    assert.equal(both.subtotal, null);
+    for (const incomplete of [{ backWidth: 18 }, { backHeight: 20 }, { backWidth: 18, backHeight: 0 }]) {
+      assert.equal(calculateQuote(product, { ...item, customSize: { ...item.customSize, ...incomplete } }).status, 'invalid');
+    }
+    const cart = addCartItem(addCartItem([], item), withBack);
+    assert.equal(cart.length, 2);
+    assert.deepEqual(readCart({ getItem: () => JSON.stringify(cart) }), cart);
+    for (const lang of ['ar', 'en']) {
+      const t = copy[lang];
+      const body = orderMessage([cart[1]], t, lang);
+      assert.match(body, /12\.5 × 8/);
+      assert.match(body, /18 × 20/);
+      assert.ok(body.includes(t.review));
+    }
+  }
 });
 
 test('custom dimensions survive cart storage, repricing, and the bilingual order handoff', () => {
@@ -1093,7 +1126,7 @@ test('custom dimensions survive cart storage, repricing, and the bilingual order
 test('the cart merges identical configurations and retains distinct lines', () => {
   const item = { productId: 'custom-paper-cards', preset: 1, options: ['double-sided-printing'] };
   const before = addCartItem([], { ...item, quantity: 99 });
-  assert.deepEqual(summarizeCart(before), { estimatedSubtotal: 138.6, reviewCount: 0 });
+  assert.deepEqual(summarizeCart(before), { estimatedSubtotal: 69.3, reviewCount: 0 });
 
   const merged = addCartItem(before, { ...item, quantity: '١' });
   assert.equal(before[0].quantity, 99);
@@ -1147,7 +1180,7 @@ test('persisted cart items and bilingual briefs reprice when the quantity crosse
   }];
   const cart = readCart({ getItem: () => JSON.stringify(saved) });
   assert.deepEqual(cart, saved);
-  assert.deepEqual(summarizeCart(cart), { estimatedSubtotal: 9, reviewCount: 0 });
+  assert.deepEqual(summarizeCart(cart), { estimatedSubtotal: 4.50, reviewCount: 0 });
 
   const regular = updateCartQuantity(cart, 0, '١٠٠');
   assert.deepEqual(summarizeCart(regular), { estimatedSubtotal: 11.25, reviewCount: 0 });
@@ -1156,9 +1189,9 @@ test('persisted cart items and bilingual briefs reprice when the quantity crosse
 
   for (const lang of ['en', 'ar']) {
     const t = copy[lang];
-    const multiplier = '4×';
+    const multiplier = '2×';
     const smallOrderLine = `${t.smallOrderMultiplier} — ${multiplier}`;
-    const lowTotal = `${t.ready} — ${money(9, lang)}`;
+    const lowTotal = `${t.ready} — ${money(4.50, lang)}`;
     const briefLines = makeBrief(product, cart[0], t, lang).split('\n');
     const orderLines = orderMessage(cart, t, lang).split('\n');
     assert.ok(briefLines.includes(lowTotal));
@@ -1166,7 +1199,7 @@ test('persisted cart items and bilingual briefs reprice when the quantity crosse
     assert.ok(orderLines.includes(lowTotal));
     assert.ok(orderLines.includes(smallOrderLine));
     for (const markup of [calculatorPage(cart[0], t, lang), cartPage(cart, t, lang)]) {
-      assert.ok(markup.includes(money(9, lang)));
+      assert.ok(markup.includes(money(4.50, lang)));
       assert.ok(markup.includes(t.smallOrderMultiplier));
       assert.ok(markup.includes(`<bdi dir="ltr">${multiplier}</bdi>`));
     }

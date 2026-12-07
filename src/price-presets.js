@@ -361,7 +361,15 @@ const specifications = {
 
 function pricedPresets(product) {
   return specifications[product.row].map(preset => {
-    if (preset.dimensions) return { ...preset, ...getMeasuredAmounts(product.measurePricing, preset.dimensions) };
+    if (preset.dimensions) {
+      const measured = { ...preset, ...getMeasuredAmounts(product.measurePricing, preset.dimensions) };
+      if (/^(?:A\d+|DL)\b/.test(preset.size)) {
+        const sides = `${preset.dimensions.width} × ${preset.dimensions.height}`;
+        measured.size += ` · ${sides} cm`;
+        measured.sizeAr += ` · ${sides} سم`;
+      }
+      return measured;
+    }
     const basePrice = product.piecePrice ?? product.measurePricing.rate;
     if (!preset.optionId) return { ...preset, unitPrice: basePrice };
     const { multiplier } = product.options.find(item => item.id === preset.optionId);

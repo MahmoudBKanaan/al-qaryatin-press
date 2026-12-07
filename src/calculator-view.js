@@ -1,5 +1,6 @@
 import { categories, isAvailable, products } from './catalog.js';
-import { calculateQuote, getCustomSizeFields, getCustomSizePreset, getPricePresets, parseCustomSizeValue } from './quote.js';
+import { baseSubtotalLabel } from './copy.js';
+import { calculateQuote, getCustomSizeFields, getCustomSizePreset, getPricePresets, isSizeFieldRequired, parseCustomSizeValue } from './quote.js';
 import { icon } from './icons.js';
 import { availableOptions, escapeHtml, formatNumericText, label, localeId, measurementLimits, money, number, pageHeading, priceMultiplier, productRoute, quantityPricingDetails } from './views.js';
 
@@ -29,7 +30,7 @@ export function calculatorPage(state, t, lang) {
 
 export function quoteQuantityNote(product, presetIndex, t, lang, customSize) {
   const preset = customSize ? getCustomSizePreset(product, customSize) : getPricePresets(product)[presetIndex];
-  if (customSize && !preset) return t.completeDimensions;
+  if (customSize && !preset && !product.printAreaIntake) return t.completeDimensions;
   const { minimum, range, smallOrder } = quantityPricingDetails(product, t, lang, preset);
   if (!range) return t.unpricedNote;
   return [`${t.range} — ${range}`, smallOrder, minimum > 1 ? t.qtyHint : ''].filter(Boolean).join('. ');
@@ -37,23 +38,27 @@ export function quoteQuantityNote(product, presetIndex, t, lang, customSize) {
 
 function customDimensions(product, state, preset, fields, t, lang) {
   if (!fields.length) return '';
-  const { kind } = product.measurePricing;
+  const kind = product.measurePricing?.kind;
   const values = state.customSize ?? preset?.dimensions ?? {};
-  const labels = {
+  const labels = product.printAreaIntake ? {
+    width: t.frontWidthCm, height: t.frontHeightCm, backWidth: t.backWidthCm, backHeight: t.backHeightCm,
+  } : {
     width: kind === 'box' ? t.lengthCm : t.widthCm,
     height: kind === 'box' ? t.widthCm : t.heightCm,
     depth: kind === 'acrylic' ? t.thicknessCm : t.heightCm,
     pages: t.pageCount, folds: t.foldCount,
   };
-  const help = product.id === 'paper-table-stand' ? t.flatDimensions : { folds: t.foldedDimensions, pad: t.padDimensions }[kind];
+  const sizeNotes = { folds: t.foldedDimensions, pad: t.padDimensions, 'paper-table-stand': t.flatDimensions };
+  const help = product.printAreaIntake ? t.garmentDimensions : sizeNotes[product.id] ?? sizeNotes[kind];
   const limits = measurementLimits(product, lang);
   return `<fieldset class="custom-dimensions" id="quote-custom-size"${state.customSize ? '' : ' hidden disabled'}>
     <legend class="sr-only">${t.customSize}</legend>
     ${help ? `<p class="custom-size-note">${help}</p>` : ''}
     <div class="custom-size-inputs">${fields.map(key => {
       const raw = values[key] ?? '';
+      const required = isSizeFieldRequired(key, values);
       const invalid = state.customSize && raw !== '' && parseCustomSizeValue(key, raw) === null;
-      return `<label class="field"><span>${labels[key]}</span><input type="text" name="custom-${key}" data-size-field="${key}" inputmode="${key === 'pages' || key === 'folds' ? 'numeric' : 'decimal'}" dir="ltr" required value="${escapeHtml(raw)}"${invalid ? ' aria-invalid="true"' : ''}></label>`;
+      return `<label class="field"><span>${labels[key]}</span><input type="text" name="custom-${key}" data-size-field="${key}" inputmode="${key === 'pages' || key === 'folds' ? 'numeric' : 'decimal'}" dir="ltr"${required ? ' required' : ''} value="${escapeHtml(raw)}"${invalid ? ' aria-invalid="true"' : ''}></label>`;
     }).join('')}</div>
     ${limits.length ? `<dl class="custom-size-limits">${limits.map(({ label, value }) => `<div><dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd></div>`).join('')}</dl>` : ''}
   </fieldset>`;
@@ -121,7 +126,7 @@ export function quoteSummary(product, state, t, lang) {
         ${result.preset ? `<div class="m3-list-item"><dt>${t.preset}</dt><dd>${formatNumericText(label(result.preset, 'size', lang))}</dd></div>` : ''}
         ${result.quantity !== null ? `<div class="m3-list-item"><dt>${t.quantity}</dt><dd>${number(result.quantity, lang)}</dd></div>` : ''}
         ${result.quantityMultiplier > 1 ? `<div class="m3-list-item"><dt>${t.smallOrderMultiplier}</dt><dd><bdi dir="ltr">${priceMultiplier(result.quantityMultiplier, lang)}</bdi></dd></div>` : ''}
-        ${knownBase ? `<div class="m3-list-item"><dt>${t.baseSubtotal}</dt><dd><bdi>${money(result.baseSubtotal, lang)}</bdi></dd></div>` : ''}
+        ${knownBase ? `<div class="m3-list-item"><dt>${baseSubtotalLabel(result, t)}</dt><dd><bdi>${money(result.baseSubtotal, lang)}</bdi></dd></div>` : ''}
       </dl>
       <section class="estimate-result ${hasSubtotal ? 'has-subtotal' : ''}" aria-labelledby="estimate-result-title"><h2 id="estimate-result-title">${hasSubtotal ? '' : icon('info')}${title}</h2>
         ${hasSubtotal ? `<p class="result-price"><bdi>${money(result.subtotal, lang)}</bdi></p>` : ''}
@@ -155,7 +160,7 @@ export function makeBrief(product, state, t, lang) {
     items.push(`${t.ready} — ${money(result.subtotal, lang)}`);
   } else {
     items.push(t.review + '.', ...(lang === 'ar' ? result.issuesAr : result.issues));
-    if (result.baseSubtotal !== null) items.push(`${t.baseSubtotal} — ${money(result.baseSubtotal, lang)}`);
+    if (result.baseSubtotal !== null) items.push(`${baseSubtotalLabel(result, t)} — ${money(result.baseSubtotal, lang)}`);
   }
   return items.join('\n');
 }

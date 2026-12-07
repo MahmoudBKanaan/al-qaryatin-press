@@ -1,4 +1,5 @@
 import { getProduct, isAvailable, whatsappUrl } from './catalog.js';
+import { baseSubtotalLabel } from './copy.js';
 import { calculateQuote } from './quote.js';
 import { availableOptions, label, money, number, priceMultiplier } from './views.js';
 
@@ -127,7 +128,7 @@ export function orderMessage(cart, t, lang) {
       lines.push(`${t.ready} — ${money(result.subtotal, lang)}`);
     } else {
       lines.push(t.review, ...(arabic ? result.issuesAr : result.issues));
-      if (result.baseSubtotal !== null) lines.push(`${t.baseSubtotal} — ${money(result.baseSubtotal, lang)}`);
+      if (result.baseSubtotal !== null) lines.push(`${baseSubtotalLabel(result, t)} — ${money(result.baseSubtotal, lang)}`);
     }
     return lines.join('\n');
   });

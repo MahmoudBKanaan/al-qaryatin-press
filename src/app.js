@@ -8,7 +8,7 @@ import { mountHeroCarousel } from './hero-carousel.js';
 import { icon } from './icons.js';
 import { mountPaperChase } from './paper-chase.js';
 import { mountProductTape } from './product-tape.js';
-import { getPricePresets, getStandardOrder, normalizeDigits, parseCustomSizeValue } from './quote.js';
+import { getPricePresets, getStandardOrder, isSizeFieldRequired, normalizeDigits, parseCustomSizeValue } from './quote.js';
 import { DEFAULT_LANGUAGE, categoryFromPath, categoryPath, categoryRoute, isPage, route, routeFromURL, routePath } from './routes.js';
 import { renderHead } from './seo-head.js';
 import { about, footer, header, home, number, productDetail } from './views.js';
@@ -320,7 +320,9 @@ function selectQuoteSize(value) {
       panel.disabled = true;
       panel.hidden = true;
       panel.querySelectorAll('[data-size-field]').forEach(input => {
-        input.value = preset.dimensions?.[input.dataset.sizeField] ?? '';
+        const key = input.dataset.sizeField;
+        input.value = preset.dimensions?.[key] ?? '';
+        input.required = isSizeFieldRequired(key, preset.dimensions);
         input.removeAttribute('aria-invalid');
       });
     }
@@ -552,7 +554,11 @@ app.addEventListener('input', event => {
   if (field.hasAttribute('data-size-field') && quote.customSize) {
     const key = field.dataset.sizeField;
     quote.customSize[key] = field.value;
-    field.setAttribute('aria-invalid', String(parseCustomSizeValue(key, field.value) === null));
+    for (const input of field.closest('fieldset').querySelectorAll('[data-size-field]')) {
+      const name = input.dataset.sizeField;
+      input.required = isSizeFieldRequired(name, quote.customSize);
+      input.setAttribute('aria-invalid', String(input.required && parseCustomSizeValue(name, input.value) === null));
+    }
     updateSizeEstimate();
   }
   if (field.name === 'quantity') {

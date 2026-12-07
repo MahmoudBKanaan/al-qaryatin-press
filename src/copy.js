@@ -23,6 +23,10 @@ export const copy = {
     smallOrderPricing: 'Small-order pricing', smallOrderRule: '{range} at {multiplier} the standard unit price', smallOrderMultiplier: 'Small-order multiplier',
     quantityVariesBySize: 'The minimum quantity depends on the size.',
     enterCustomSize: 'Enter my own size', customSize: 'Custom dimensions',
+    frontWidthCm: 'Front print width (cm)', frontHeightCm: 'Front print height (cm)',
+    backWidthCm: 'Back print width (cm)', backHeightCm: 'Back print height (cm)',
+    garmentDimensions: 'Front printing is priced per piece. For printing on both sides, also enter the back dimensions so the press can confirm the total.',
+    frontPrintSubtotal: 'Estimated subtotal for the front print',
     lengthCm: 'Length (cm)', widthCm: 'Width (cm)', heightCm: 'Height (cm)', thicknessCm: 'Thickness (cm)',
     pageCount: 'Pages per copy', foldCount: 'Folds per copy',
     foldedDimensions: 'Measure the finished piece with the folds closed.', flatDimensions: 'Measure the stand laid flat before folding.', padDimensions: 'Each book is priced using 100 sheets.',
@@ -65,6 +69,10 @@ export const copy = {
     smallOrderPricing: 'تسعير الكميات الصغيرة', smallOrderRule: '{range} بسعر يعادل {multiplier} السعر القياسي للقطعة', smallOrderMultiplier: 'مضاعف سعر الكمية الصغيرة',
     quantityVariesBySize: 'يختلف الحد الأدنى للكمية حسب المقاس.',
     enterCustomSize: 'إدخال مقاس مخصص', customSize: 'الأبعاد المطلوبة',
+    frontWidthCm: 'عرض الطباعة الأمامية (سم)', frontHeightCm: 'ارتفاع الطباعة الأمامية (سم)',
+    backWidthCm: 'عرض الطباعة الخلفية (سم)', backHeightCm: 'ارتفاع الطباعة الخلفية (سم)',
+    garmentDimensions: 'تُسعّر الطباعة الأمامية بالقطعة. للطباعة على الوجهين، أدخل أبعاد الطباعة الخلفية أيضًا لتأكيد السعر الإجمالي مع المطبعة.',
+    frontPrintSubtotal: 'المجموع الفرعي التقديري للطباعة الأمامية',
     lengthCm: 'الطول (سم)', widthCm: 'العرض (سم)', heightCm: 'الارتفاع (سم)', thicknessCm: 'السماكة (سم)',
     pageCount: 'عدد الصفحات لكل نسخة', foldCount: 'عدد الطيات لكل نسخة',
     foldedDimensions: 'أدخل مقاس المطوية بعد الطي.', flatDimensions: 'أدخل أبعاد الستاند وهو مفرود قبل الطي.', padDimensions: 'يُحسب سعر الدفتر على أساس 100 ورقة.',
@@ -84,3 +92,7 @@ export const copy = {
     ], notFound: 'الصفحة غير موجودة', notFoundText: 'تصفّح الكتالوج للاطلاع على منتجاتنا الحالية أو عُد إلى الصفحة الرئيسية.', copyright: 'مطابع القريتين',
   }
 };
+
+export function baseSubtotalLabel(result, t) {
+  return result.preset?.dimensions?.backWidth ? t.frontPrintSubtotal : t.baseSubtotal;
+}

@@ -6,6 +6,8 @@ const messages = {
   unavailable: ['This product is currently unavailable.', 'هذا المنتج غير متاح حاليًا.'],
   preset: ['Choose a size or specification.', 'اختر مقاسًا أو مواصفة.'],
   dimensions: ['Enter each dimension in centimetres using a positive number with up to two decimal places.', 'أدخل كل بُعد بالسنتيمتر باستخدام عدد موجب وبحد أقصى منزلتين عشريتين.'],
+  backDimensions: ['Enter the width and height of the back print in centimetres.', 'أدخل عرض الطباعة الخلفية وارتفاعها بالسنتيمتر.'],
+  twoSidedPrint: ['The press will confirm the total for printing both sides.', 'ستؤكد المطبعة إجمالي سعر الطباعة على الوجهين.'],
   pageCount: ['Enter a positive whole number of pages per copy.', 'أدخل عددًا صحيحًا موجبًا لعدد الصفحات لكل نسخة.'],
   foldCount: ['Enter a positive whole number of folds per piece.', 'أدخل عددًا صحيحًا موجبًا لعدد الطيات لكل قطعة.'],
   priceReview: ['The press will confirm an estimate for these dimensions and quantity.', 'ستؤكد المطبعة تقدير السعر لهذه الأبعاد والكمية.'],
@@ -62,7 +64,14 @@ const sizeFields = {
 };
 
 export function getCustomSizeFields(product) {
-  return isAvailable(product) ? sizeFields[product.measurePricing?.kind] ?? [] : [];
+  if (!isAvailable(product)) return [];
+  if (product.printAreaIntake) return ['width', 'height', 'backWidth', 'backHeight'];
+  return sizeFields[product.measurePricing?.kind] ?? [];
+}
+
+export function isSizeFieldRequired(field, dimensions) {
+  if (field !== 'backWidth' && field !== 'backHeight') return true;
+  return [dimensions?.backWidth, dimensions?.backHeight].some(value => String(value ?? '').trim() !== '');
 }
 
 export function parseCustomSizeValue(field, raw) {
@@ -81,9 +90,19 @@ export function getCustomSizePreset(product, customSize) {
   if (!fields.length || !customSize || typeof customSize !== 'object') return null;
   const dimensions = {};
   for (const field of fields) {
+    if (!isSizeFieldRequired(field, customSize)) continue;
     const value = parseCustomSizeValue(field, customSize[field]);
     if (value === null) return null;
     dimensions[field] = value;
+  }
+  if (product.printAreaIntake) {
+    const front = `${dimensions.width} × ${dimensions.height}`;
+    const back = dimensions.backWidth ? `${dimensions.backWidth} × ${dimensions.backHeight}` : '';
+    return {
+      dimensions, unitPrice: product.piecePrice,
+      size: `Front print ${front} cm` + (back ? ` · Back print ${back} cm` : ''),
+      sizeAr: `الطباعة الأمامية ${front} سم` + (back ? ` · الطباعة الخلفية ${back} سم` : ''),
+    };
   }
   const amounts = getMeasuredAmounts(product.measurePricing, dimensions);
   if (!Number.isFinite(amounts.unitPrice) || amounts.unitPrice <= 0 ||
@@ -215,8 +234,8 @@ export function calculateQuote(product, {
   if (!selected) {
     const fields = getCustomSizeFields(product);
     if (!isCustom || !fields.length) return result('invalid', ['preset']);
-    const field = fields.find(key => parseCustomSizeValue(key, customSize[key]) === null);
-    const issue = field === 'pages' ? 'pageCount' : field === 'folds' ? 'foldCount' : 'dimensions';
+    const field = fields.find(key => isSizeFieldRequired(key, customSize) && parseCustomSizeValue(key, customSize[key]) === null);
+    const issue = { pages: 'pageCount', folds: 'foldCount', backWidth: 'backDimensions', backHeight: 'backDimensions' }[field] ?? 'dimensions';
     return result('invalid', [issue]);
   }
   if (!Number.isSafeInteger(count) || count < 1) return result('invalid', ['quantity']);
@@ -238,6 +257,7 @@ export function calculateQuote(product, {
   }
 
   const issueKeys = [];
+  if (product.printAreaIntake && selected.dimensions?.backWidth) issueKeys.push('twoSidedPrint');
   if (quantityMultiplier === null) issueKeys.push('belowMinimum');
   const belowMinimumArea = count < getAreaMinimumQuantity(product, selected);
   const belowMinimumVolume = count < getVolumeMinimumQuantity(product, selected);
