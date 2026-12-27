@@ -18,7 +18,7 @@ export const style=`
 #game-root .fr-tools>*{background:#081733cf;border-radius:25px;min-height:46px;font-size:14px}
 .fr-tools>:first-child{margin-inline-end:auto}
 #game-root .fr-icon{width:48px;height:48px;padding:0;pointer-events:auto}
-.fr-icon svg,.fr-tools svg,.fr-primary svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.fr-icon svg,.fr-tools svg,.fr-actions svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .fr-poster{width:100%;padding-inline-start:6vw;align-self:center;text-align:start}
 .fr-kicker{display:flex;gap:12px;align-items:center;font:800 13px/1.3 'DM Sans',Arial,sans-serif;letter-spacing:2px;text-transform:uppercase;color:var(--ice)}
 [dir=rtl] .fr-kicker{font-family:Fustat,sans-serif;letter-spacing:0;font-size:16px}
@@ -50,6 +50,26 @@ export const style=`
 #game-root h2.fr-bad{color:#bd263f}
 .fr-receipt .fr-tip{padding-block:12px;text-align:center}
 .fr-receipt center{overflow-wrap:anywhere}
+#game-root .fr-receipt .fr-actions{gap:9px;margin-top:6px}
+#game-root .fr-receipt .fr-actions>*{font-size:14px;padding:8px 11px;min-height:44px}
+#game-root .fr-receipt .fr-primary{flex-basis:100%;margin-bottom:4px;font-size:17px}
+@media(max-height:680px){
+#game-root .fr-receipt{padding:14px 18px;font-size:14px}
+#game-root h2.fr-stamp{margin:4px auto 10px;font-size:1.58em}
+.fr-receipt .fr-row{padding:4px 0}
+.fr-receipt b{font-size:16px}
+.fr-receipt .fr-tip,.fr-record{padding-block:5px;margin:0}
+}
+@media(max-height:500px) and (min-width:560px){
+#game-root .fr-receipt{display:grid;align-items:center;grid-template-columns:1fr 1fr;column-gap:24px;width:min(96%,720px);font-size:13px;padding:10px 16px}
+.fr-receipt .fr-row{grid-column:1;grid-row:span 1;padding:2px 0}
+#game-root h2.fr-stamp{grid-column:2;grid-row:1/3;font-size:1.5em;margin-block:0}
+.fr-receipt center{grid-column:2;grid-row:3/4}
+.fr-receipt .fr-record{grid-column:2;grid-row:4/5}
+.fr-receipt .fr-tip{grid-column:2;grid-row:5/7}
+#game-root .fr-receipt .fr-actions{grid-column:1/-1;flex-wrap:nowrap}
+#game-root .fr-receipt .fr-actions>*{flex:1 1 auto;font-size:14px;margin:0}
+}
 #game-root .fr-menu[data-view=settings] .fr-actions{position:sticky;bottom:0;padding:10px;background:#101f3c;border-radius:16px}
 .fr-record{color:#ae4d09;text-align:center;margin:8px}
 .fr-right,.fr-left,.fr-middle,.fr-ink,.fr-pad button,.fr-caption,.fr-event,.fr-stick,.fr-wheel,.fr-end,#game-root .fr-skip{position:absolute}
