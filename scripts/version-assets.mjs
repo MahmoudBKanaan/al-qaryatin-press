@@ -11,7 +11,7 @@ export async function versionAssets(dist) {
   }
 
   const source = new URL('src/', dist);
-  const files = (await readdir(source)).filter(name => name.endsWith('.js')).sort();
+  const files = (await readdir(source, { recursive: true })).map(name => name.replaceAll('\\', '/')).filter(name => name.endsWith('.js')).sort();
   const hash = createHash('sha256');
   for (const filename of files) {
     hash.update(filename).update('\0').update(await readFile(new URL(filename, source)));

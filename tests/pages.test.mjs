@@ -22,8 +22,12 @@ import { readPreview, verifyJpeg } from '../scripts/verify-link-preview.mjs';
 const site = new URL('../dist/', import.meta.url);
 const publishedSite = 'https://qaryatain.com/';
 const mirrorSite = 'https://mahmoudbkanaan.github.io/al-qaryatin-press/';
+async function listModules() {
+  const files = await readdir(new URL('src/', site), { recursive: true });
+  return files.filter(name => name.endsWith('.js')).map(name => name.replaceAll('\\', '/'));
+}
 const indexablePaths = [
-  '', 'catalogue/', 'image-catalogue/', 'video-catalogue/', 'calculator/', 'about/',
+  '', 'catalogue/', 'image-catalogue/', 'video-catalogue/', 'game/', 'calculator/', 'about/',
   ...categories.map(category => `catalogue/${category.id}/`),
   ...products.map(product => `product/${product.id}/`),
 ];
@@ -53,7 +57,7 @@ test('the site ships valid scripts, mockups, and bundled Arabic fonts', async ()
   for (const path of ['', 'ar/', 'en/']) {
     assert.match(await documentMarkup(path), /rel="icon" type="image\/png" sizes="96x96" href="\.\/media\/favicon\.png"/);
   }
-  const modules = await readdir(new URL('src/', site));
+  const modules = await listModules();
   for (const module of modules) {
     const path = fileURLToPath(new URL('src/' + module, site));
     execFileSync(process.execPath, ['--check', path]);
@@ -101,12 +105,12 @@ test('the public entry points to a single version of the module graph', async ()
   assert.ok(entry);
   assert.match(index, /href="\.\/styles\.css\?v=[a-f0-9]{16}"/);
   const directory = new URL('./', new URL(entry, site));
-  for (const module of await readdir(new URL('src/', site))) {
+  for (const module of await listModules()) {
     assert.deepEqual(await readFile(new URL(module, directory)), await readFile(new URL('src/' + module, site)));
   }
 });
 test('published source and navigation use a single public catalogue', async () => {
-  const filenames = ['index.html', 'styles.css', ...(await readdir(new URL('src/', site))).map(name => 'src/' + name)];
+  const filenames = ['index.html', 'styles.css', ...(await listModules()).map(name => 'src/' + name)];
   for (const filename of filenames) {
     const source = await readFile(new URL(filename, site), 'utf8');
     assert.doesNotMatch(source, /agency|agencies|الوكالات|قناة البيع|data-channel|(?<!\p{L})(?:m[²³]|م[²³]|متر مربع|متر مكعب)|square metr|cubic metr|catalogue pricing basis/iu, filename);

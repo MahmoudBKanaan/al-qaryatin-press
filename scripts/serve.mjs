@@ -17,6 +17,7 @@ const types = {
   '.css': 'text/css; charset=utf-8',
   '.webp': 'image/webp',
   '.jpg': 'image/jpeg',
+  '.wav': 'audio/wav',
   '.mp4': 'video/mp4',
   '.woff2': 'font/woff2',
   '.png': 'image/png',
@@ -75,7 +76,7 @@ http.createServer((request, response) => {
     const page = routeFromURL(url, baseURL);
     const isHtml = knownPage(page);
     const isVideo = /^\/media\/videos\/[a-z0-9-]+\.mp4$/.test(pathname);
-    const isAsset = isVideo || /^\/(?:sitemap\.xml|robots\.txt|styles\.css|src\/[^/]+\.js|app\/[a-f0-9]{16}\/[^/]+\.js|(?:media|media\/share|fonts)\/[^/]+|media\/gallery\/(?:thumb|full)\/[a-z0-9-]+\.webp|media\/videos\/posters\/[a-z0-9-]+\.webp)$/.test(pathname);
+    const isAsset = isVideo || /^\/(?:sitemap\.xml|robots\.txt|styles\.css|(?:src|app\/[a-f0-9]{16})\/(?:game\/)?[^/]+\.js|(?:media|media\/share|fonts)\/[^/]+|media\/gallery\/(?:thumb|full)\/[a-z0-9-]+\.webp|media\/videos\/posters\/[a-z0-9-]+\.webp)$/.test(pathname);
     if (!isHtml && !isAsset) {
       notFound(response, page?.lang);
       return;

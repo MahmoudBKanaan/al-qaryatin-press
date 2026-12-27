@@ -8,7 +8,7 @@ import { galleryImages } from '../src/gallery-data.js';
 import { galleryPage } from '../src/gallery-view.js';
 import { categoryPath, DEFAULT_LANGUAGE, route, routePath } from '../src/routes.js';
 import { videoCataloguePage } from '../src/video-catalogue.js';
-import { about, escapeHtml, footer, header, home, productDetail } from '../src/views.js';
+import { about, escapeHtml, footer, gamePage, header, home, productDetail } from '../src/views.js';
 
 const languages = ['en', 'ar'];
 const catalogue = { category: 'all', query: '', order: '' };
@@ -90,6 +90,7 @@ export async function buildSeo(dist, { indexable, mountPath = '/' }) {
       { path: 'catalogue', page: 'catalogue', content: cataloguePage(catalogue, t, lang) },
       { path: 'image-catalogue', page: 'image-catalogue', content: galleryPage(lang),
         images: galleryImages.map(image => `media/gallery/full/${image.id}.webp`) },
+      { path: 'game', page: 'game', content: gamePage(lang) },
       { path: 'video-catalogue', page: 'video-catalogue', content: videoCataloguePage(lang) },
       ...categories.map(category => ({
         path: categoryPath(category.id), page: 'catalogue',

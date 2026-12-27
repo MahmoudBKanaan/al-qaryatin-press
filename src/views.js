@@ -118,6 +118,7 @@ export function footer(t, lang) {
           <li><a href="${route('catalogue', undefined, lang)}">${t.catalog}</a></li>
           <li><a href="${route('image-catalogue', undefined, lang)}">${t.imageCatalogue}</a></li>
           <li><a href="${route('video-catalogue', undefined, lang)}">${t.videoCatalogue}</a></li>
+          <li><a href="${route('game', undefined, lang)}">${lang === 'ar' ? 'العب آخر تعديل' : 'Play The Final Revision'}</a></li>
           <li><a href="${route('calculator', undefined, lang)}">${t.calculator}</a></li>
           <li><a href="${route('about', undefined, lang)}">${t.about}</a></li>
         </ul>
@@ -208,6 +209,18 @@ function heroCarousel(t) {
   </section>`;
 }
 
+export function gamePage(lang) {
+  const ar = lang === 'ar';
+  return `<section id="game-root" lang="${lang}" dir="${ar ? 'rtl' : 'ltr'}">
+    <div class="game-load">
+      <h1 tabindex="-1" id="page-title">${ar ? 'آخر تعديل' : 'The Final Revision'}</h1>
+      <p role="status">${ar ? 'جارٍ تجهيز المطبعة…' : 'Preparing the print room…'}</p>
+      <button type="button" class="button button-gold" hidden>${ar ? 'إعادة المحاولة' : 'Retry'}</button>
+      <a class="button button-tonal" href="${route('', undefined, lang)}">${ar ? 'إغلاق' : 'Close'}</a>
+    </div>
+  </section>`;
+}
+
 export function home(t, lang) {
   return `<section class="hero">
     <div class="hero-inner wrap">
@@ -216,6 +229,7 @@ export function home(t, lang) {
         <h1 id="page-title" tabindex="-1"><span>${t.heroOne}</span><em>${t.heroTwo}</em></h1>
         <p class="hero-description">${t.heroDescription}</p>
         <div class="hero-actions"><a class="button button-gold" href="${route('catalogue', undefined, lang)}">${icon('grid')}${t.explore}</a><a class="button button-tonal" href="${route('calculator', undefined, lang)}">${icon('calculator')}${t.estimate}</a></div>
+        <a class="button button-text game-entry" href="${route('game', undefined, lang)}">${icon('play')}${lang === 'ar' ? 'العب آخر تعديل' : 'Play The Final Revision'}</a>
         <button type="button" class="button button-text paper-chase-toggle" data-paper-chase-toggle
           data-play-label="${t.paperChasePlay}" data-stop-label="${t.paperChaseStop}" hidden>
           <span class="paper-chase-toggle-icon">

@@ -11,7 +11,7 @@ import { mountProductTape } from './product-tape.js';
 import { getPricePresets, getStandardOrder, isSizeFieldRequired, normalizeDigits, parseCustomSizeValue } from './quote.js';
 import { DEFAULT_LANGUAGE, categoryFromPath, categoryPath, categoryRoute, isPage, route, routeFromURL, routePath } from './routes.js';
 import { renderHead } from './seo-head.js';
-import { about, footer, header, home, number, productDetail } from './views.js';
+import { about, footer, gamePage, header, home, number, productDetail } from './views.js';
 
 const app = document.querySelector('#app');
 const notice = document.querySelector('#notice');
@@ -34,7 +34,8 @@ let unmountHeroCarousel = () => {};
 let unmountPaperChase = () => {};
 let galleryView;
 let videoView;
-let unmountGallery;
+let unmountPage;
+let gameOverlay;
 let paperChasePlayed = false;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 let activePageTransition;
@@ -133,6 +134,9 @@ function render({ focusPage = false, animateEntry = false } = {}) {
   } else if (path === 'image-catalogue') {
     currentPage = path;
     content = galleryView.galleryPage(language);
+  } else if (path === 'game') {
+    currentPage = 'game';
+    content = gamePage(language);
   } else if (path === 'video-catalogue') {
     currentPage = path;
     content = videoView.videoCataloguePage(language);
@@ -172,8 +176,8 @@ function render({ focusPage = false, animateEntry = false } = {}) {
   const alternate = route(currentPage === 'not-found' ? '' : path, params, language === 'ar' ? 'en' : 'ar');
   unmountHeroCarousel();
   unmountPaperChase();
-  unmountGallery?.();
-  unmountGallery = undefined;
+  unmountPage?.();
+  unmountPage = undefined;
   app.innerHTML = header(currentPage, t, language, cart.length, alternate) +
     `<main id="main"${animateEntry ? ' class="page-enter"' : ''} tabindex="-1">${content}</main>` +
     footer(t, language) + briefDialog(t);
@@ -187,7 +191,69 @@ function render({ focusPage = false, animateEntry = false } = {}) {
   }
 }
 
+// Keep the shop DOM (including unsaved dimensions and filters) intact behind the game route.
+function openGame(link) {
+  const from = location.href;
+  const top = window.scrollY;
+  const title = document.title;
+  history.pushState(null, '', link.href);
+  app.insertAdjacentHTML('beforeend', gamePage(language));
+  const root = app.querySelector('#game-root');
+  root.setAttribute('role', 'dialog');
+  root.setAttribute('aria-modal', 'true');
+  root.setAttribute('aria-label', root.querySelector('h1').textContent);
+  const main = app.querySelector('#main');
+  main.inert = true;
+  document.title = root.querySelector('h1').textContent;
+  root.querySelector('h1').focus({ preventScroll: true });
+  const dispose = loadGame(root, language);
+  gameOverlay = () => {
+    dispose();
+    root.remove();
+    main.inert = false;
+    document.title = title;
+    window.scrollTo(0, top);
+    link.focus({ preventScroll: true });
+    gameOverlay = undefined;
+    return location.href === from;
+  };
+}
+
+function loadGame(root, lang) {
+  const controller = new AbortController();
+  let dispose;
+  function fail(error) {
+    if (controller.signal.aborted) return;
+    controller.abort();
+    dispose?.();
+    const template = document.createElement('template');
+    template.innerHTML = gamePage(lang);
+    root.replaceChildren(...template.content.firstElementChild.childNodes);
+    const support = error?.message === 'webgl2';
+    root.querySelector('[role="status"]').textContent = lang === 'ar'
+      ? (support ? 'اللعبة تتطلب متصفحًا يدعم الرسوم ثلاثية الأبعاد.' : 'تعذّر تحميل اللعبة.')
+      : (support ? 'This game requires a browser with WebGL 2.' : 'The game could not load.');
+    const retry = root.querySelector('button');
+    retry.hidden = false;
+    retry.onclick = () => location.reload();
+    retry.focus();
+  }
+  const timeout = setTimeout(fail, 20000);
+  import('./game/main.js').then(async ({ mount }) => {
+    if (!controller.signal.aborted) dispose = await mount(root, lang, controller.signal, fail);
+  }).catch(fail).finally(() => clearTimeout(timeout));
+  return () => {
+    clearTimeout(timeout);
+    controller.abort();
+    dispose?.();
+  };
+}
+
 function mountPageControls() {
+  if (currentPage === 'game') {
+    unmountPage = loadGame(app.querySelector('#game-root'), language);
+    return;
+  }
   updateProductTape(language, document.querySelector('.footer-tape-controls'));
   unmountHeroCarousel = mountHeroCarousel(app.querySelector('[data-hero-carousel]'));
   unmountPaperChase = mountPaperChase(app.querySelector('#main'), {
@@ -195,8 +261,8 @@ function mountPageControls() {
     onPlay() { paperChasePlayed = true; },
   });
   if (currentPage === 'catalogue') revealCatalogueCategory();
-  if (currentPage === 'image-catalogue') unmountGallery = galleryView.mountGallery(app.querySelector('#main'), language);
-  if (currentPage === 'video-catalogue') unmountGallery = videoView.mountVideoCatalogue(app.querySelector('#main'), language);
+  if (currentPage === 'image-catalogue') unmountPage = galleryView.mountGallery(app.querySelector('#main'), language);
+  if (currentPage === 'video-catalogue') unmountPage = videoView.mountVideoCatalogue(app.querySelector('#main'), language);
 }
 
 async function loadGalleryView(path) {
@@ -457,6 +523,17 @@ app.addEventListener('click', event => {
     const next = routeFromURL(destination, siteBase);
     if (next && !destination.hash && isPage(next.path)) {
       event.preventDefault();
+      if (gameOverlay) {
+        if (link.closest('.game-load') || link.dataset.fr === 'close') {
+          history.back();
+          return;
+        }
+        gameOverlay();
+      }
+      if (next.path === 'game' && currentPage !== 'game' && next.lang === language) {
+        openGame(link);
+        return;
+      }
       if (destination.href === location.href) {
         const expanded = document.querySelector('.menu-toggle[aria-expanded="true"]');
         if (expanded) {
@@ -632,7 +709,9 @@ matchMedia('(max-width: 1020px)').addEventListener('change', () => {
 reducedMotion.addEventListener('change', () => {
   if (reducedMotion.matches) activePageTransition?.skipTransition();
 });
-window.addEventListener('popstate', () => renderNavigation());
+window.addEventListener('popstate', () => {
+  if (!gameOverlay?.()) renderNavigation();
+});
 window.addEventListener('hashchange', () => {
   if (location.hash.startsWith('#/')) renderNavigation();
 });

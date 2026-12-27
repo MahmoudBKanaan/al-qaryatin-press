@@ -122,6 +122,14 @@ body, button, input, select, textarea { font-family: var(--sans); }
 :where(:root[lang="ar"]) :is(button, input, select, textarea) { font-weight: 500; }
 #app { min-height: 100vh; min-height: 100svh; display: flex; flex-direction: column; }
 main { flex: 1; }
+.game-entry { margin-block-start: .6rem; }
+body:has(#game-root) { overflow: hidden; overscroll-behavior: none; }
+body:has(#game-root) :is(#app > :not(main, #game-root), .skip-link, #product-tape) { display: none; }
+#main:has(#game-root) { animation: none; transform: none; }
+#game-root { position: fixed; inset: 0; z-index: 50; background: #081431; color: white; overflow: hidden; }
+.game-load { position: absolute; inset: 0; text-align: center; align-content: center; padding: 2rem; }
+.game-load h1 { font: 800 clamp(2.5rem, 8vw, 5rem)/1.3 "Fustat", "DM Sans", sans-serif; color: white; }
+.game-load p { color: #b5d3fa; margin-bottom: 1.5rem; }
 img { display: block; max-width: 100%; }
 h1, h2, h3, p, figure, dl, dd { margin: 0; }
 p { line-height: 1.65; }

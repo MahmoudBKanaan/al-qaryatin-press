@@ -41,6 +41,10 @@ const pages = {
     ar: ['كتالوج صور المطبوعات والتغليف واللوحات',
       'تصفّح صور مطابع القريتين للاطلاع على نماذج من المطبوعات والتغليف واللوحات ووسائل العرض والهدايا. افتح أي صورة لمشاهدة تفاصيلها.'],
   },
+  game: {
+    en: ['The Final Revision', 'Play a 3D game at Al Qaryatin Press. Dodge flying paperwork, match four printing inks and defeat the last revision before you clock out.'],
+    ar: ['آخر تعديل', 'العب في مطابع القريتين. تفادَ الملفات الطائرة وطابق ألوان الحبر الأربعة واهزم آخر تعديل قبل نهاية الدوام.'],
+  },
   'video-catalogue': {
     en: [copy.en.videoCatalogue, 'Tour the showroom and workshop at Al Qaryatin Press. Watch offset printing, see how packaging is made, and explore finished signage, awards and stationery.'],
     ar: [copy.ar.videoCatalogue, 'تجوّل في معرض مطابع القريتين وورشتها. شاهد طباعة الأوفست وتصنيع العبوات، وتصفّح مقاطع تعرض اللوحات والدروع والمطبوعات المكتبية.'],
